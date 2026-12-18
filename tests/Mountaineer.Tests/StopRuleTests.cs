@@ -63,17 +63,19 @@ public class StopRuleTests
     [Fact]
     public void Cancellation_is_honoured_inside_a_large_stochastic_sample()
     {
-        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
-        var problem = new WideNeighbourhood();
+        // One iteration samples a million neighbours. Cancelling after 1,000 evaluations must stop the
+        // run within one clock interval, not at the end of the sample.
+        using var canceller = new EvaluationCanceller(cancelAt: 1_000);
+        var problem = new WideNeighbourhood { Canceller = canceller };
         var state = 0L;
         var result = HillClimbing.Stochastic(ref problem, ref state, new ClimbOptions
         {
             StochasticSamples = WideNeighbourhood.Width,
-            Stop = Stop.When(cts.Token),
+            Stop = Stop.When(canceller.Token),
         });
 
         Assert.Equal(StopReason.Cancelled, result.StopReason);
-        Assert.True(result.Elapsed < TimeSpan.FromSeconds(1), $"Ran for {result.Elapsed.TotalMilliseconds} ms.");
+        Assert.InRange(result.Evaluations, 1_000, 1_000 + (2 * 256));
     }
 
     [Fact]

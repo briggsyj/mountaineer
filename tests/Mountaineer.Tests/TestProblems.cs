@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace Mountaineer.Tests;
 
@@ -281,8 +282,12 @@ public struct WideNeighbourhood : IEnumerableNeighbourhood<long>
 {
     public const int Width = 1_000_000;
 
+    /// <summary>Optional: cancels a token after a fixed number of evaluations, for deterministic cancellation tests.</summary>
+    public EvaluationCanceller? Canceller;
+
     public readonly double Evaluate(in long state)
     {
+        Canceller?.Count();
         // The loop only makes evaluation costly; the score is the state itself, so lower is always reachable.
         var work = 0.0;
         for (var i = 1; i <= 64; i++)
@@ -300,4 +305,26 @@ public struct WideNeighbourhood : IEnumerableNeighbourhood<long>
     public readonly int NeighbourCount(in long current) => Width;
 
     public readonly void Neighbour(in long current, int index, ref long candidate) => candidate = current - (index == Width - 1 ? 1 : 0);
+}
+
+/// <summary>
+/// Cancels its token on the given evaluation. A timed token fires late when parallel tests keep the
+/// thread pool busy, so cancelling from inside the search pins down exactly when it happens.
+/// </summary>
+public sealed class EvaluationCanceller(long cancelAt) : IDisposable
+{
+    private readonly CancellationTokenSource _source = new();
+    private long _evaluations;
+
+    public CancellationToken Token => _source.Token;
+
+    public void Count()
+    {
+        if (++_evaluations == cancelAt)
+        {
+            _source.Cancel();
+        }
+    }
+
+    public void Dispose() => _source.Dispose();
 }
