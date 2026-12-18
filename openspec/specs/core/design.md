@@ -1,6 +1,6 @@
 # Mountaineer core design
 
-_Draft, 18 December 2026._
+_18 December 2026. Implemented; see Implementation decisions._
 
 The normative requirements are in [spec.md](spec.md). This document holds the design detail behind them: contracts, API sketches, layout and open questions.
 
@@ -8,7 +8,7 @@ The normative requirements are in [spec.md](spec.md). This document holds the de
 
 Mountaineer is a NuGet package for hill climbing and simulated annealing in .NET. It gives users a wide range of configuration while steering them towards memory-efficient data: problem definitions, search state and plug-in behaviour are all value types (`struct`s), so a search reads from the stack or inline memory instead of chasing heap references, and never boxes.
 
-**Status:** spec only. Nothing here is built yet.
+**Status:** implemented in `src/Mountaineer` (v0.1.0, not yet published). Decisions taken during implementation are listed under [Implementation decisions](#implementation-decisions).
 
 **Package:** `Mountaineer`, licensed `LGPL-3.0-only` (`PackageLicenseExpression` in `Directory.Build.props`).
 
@@ -175,7 +175,39 @@ The Testing spec uses placeholder names (`IHillClimber`, `IProblem`). Once this 
 
 ## Open questions
 
-- [ ] Should problems be able to offer delta evaluation (score change for a move) to avoid full re-scoring?
-- [ ] Is `double` enough for scores, or should the score type be generic (for example `int` for discrete problems)?
-- [ ] Should multiple independent runs in parallel be part of the core, or left to Mountaineer.Testing and user code?
-- [ ] Options as `with` expressions only, or also a fluent builder?
+Resolved with a default during implementation (December 2026). Each can be revisited through an OpenSpec change.
+
+- [x] Should problems be able to offer delta evaluation (score change for a move) to avoid full re-scoring? **Not in v1.** It needs a second problem contract and a different inner loop; it can be added later as an optional capability interface without breaking `IProblem<TState>`.
+- [x] Is `double` enough for scores, or should the score type be generic? **`double` for v1.** A generic score type would add a type parameter to every call and every observer for little gain; integer scores fit exactly in a `double` up to 2^53.
+- [x] Should multiple independent runs in parallel be part of the core? **No.** The core runs one search on the calling thread. Mountaineer.Testing runs trials in parallel, and users can do the same with `Parallel.For`, because each run owns its RNG and working states.
+- [x] Options as `with` expressions only, or also a fluent builder? **`with` expressions only**, plus small fluent helpers on `Stop` (`Stop.After(...).OrAtScore(...)`). A separate builder would duplicate every property.
+
+## Implementation decisions
+
+Choices the spec left open, taken while building v0.1.0:
+
+| Area | Decision |
+| --- | --- |
+| `Copy` contract | If the destination has no buffer yet (`default`), `Copy` allocates one. Algorithms create their working states this way, once, at start-up; the interfaces stay exactly as sketched above. |
+| Working states | First-improvement and annealing keep two working states; stochastic and steepest ascent keep three. Moves swap `ref` locals rather than copying. |
+| Best-state copies | Annealing copies into the caller's state on every new best (it can move away from the best). Hill climbing never moves to a worse state, so it copies the final state into the caller's once, at the end. |
+| Observer | Passed as a `ref` argument rather than inside the options, because only a `ref` argument lets the caller see what a struct observer recorded. The no-op observer is `NullObserver<TState>`, since `ISearchObserver<TState>` is generic. |
+| Overloads | Each algorithm has three overloads: seeded from the options; with an observer; with an observer and a caller-supplied `ref Rng` (which overrides `Seed`). |
+| Option defaults | Options are `readonly record struct`s. Numeric options left at 0 mean their documented default (batch size 1,000 for climbing and 100 for annealing, 8 stochastic samples, 10 restarts), so `default(ClimbOptions)` is valid. |
+| Stopping rules | At least one rule is required, except for steepest ascent (which also stops at a local optimum). Time limit and cancellation are checked every 256 iterations to keep the clock off the hot path. Two extra stop reasons: `LocalOptimum` and `RestartsCompleted`. |
+| Stochastic hill climbing | Each iteration samples `StochasticSamples` random neighbours (default 8) and moves to one of the better ones, chosen with probability proportional to its improvement (weighted reservoir sampling). |
+| Random restart | `RandomRestart` uses first-improvement climbs and needs per-restart rules (`RestartStop`). `RandomRestartSteepestAscent` (needs both capabilities) ends each climb at a local optimum. `Stop` applies to the whole run; `RestartStop` to each climb. The caller's state is only a template for working storage; every climb starts from `Randomise`. |
+| Cooling schedules | `LinearCooling(initial, decrement, minimum)`, `GeometricCooling(initial, alpha)`, `LogarithmicCooling(initial, rate)`: `T = initial / (1 + rate·ln(1 + iteration))`, and `AdaptiveCooling(initial, targetAcceptance, gain, targetDecay)`: `T ← T·exp(gain·(target − rate))`, with an optional decaying target so the search still settles. |
+| RNG | xoshiro256** seeded through SplitMix64. `default(Rng)` is rejected at run start; the test suite pins the output for seed 42. |
+
+### Performance target: not yet met
+
+The zero-allocation target is met and tested for every algorithm. The 2× speed target is **not** met. BenchmarkDotNet (`benchmarks/Mountaineer.Benchmarks`, .NET 10, 4-core Linux container, 200,000 iterations) measured Mountaineer against a conventional annealer (delegates, class state, `System.Random`):
+
+| Problem | Conventional | Mountaineer | Speed-up |
+| --- | --- | --- | --- |
+| Rastrigin, 8-D | 33.4 ms, 4.8 KB | 38.6 ms, 0 B | none (within noise) |
+| Sphere, 8-D | 10.4 ms, 12 KB | 8.3 ms, 0 B | 1.25× |
+| 1-D quadratic | 6.6 ms, 0.9 KB | 5.3 ms, 0 B | 1.23× |
+
+On these problems most of the time goes on work both versions share (the objective's `Math.Cos` calls, `Math.Exp` in the acceptance test, random numbers), and .NET's delegate calls are cheap. Reaching 2× needs either a heavier baseline workload or further tuning (for example skipping `Math.Exp` when the acceptance probability is negligible). The requirement stays in the spec until it is met or revised.
