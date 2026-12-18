@@ -42,7 +42,7 @@ public struct NullObserver<TState> : ISearchObserver<TState>
 
 /// <summary>A snapshot of a run, passed to <see cref="ISearchObserver{TState}.OnBatch"/>.</summary>
 /// <param name="Iteration">Total iterations run so far.</param>
-/// <param name="Evaluations">Total calls to <c>Evaluate</c> so far.</param>
+/// <param name="Evaluations">Candidate evaluations so far: calls to <c>Evaluate</c>, or to <c>ProposeMove</c> for incremental runs.</param>
 /// <param name="Temperature">The temperature for the next batch (annealing), or <see cref="double.NaN"/> for hill climbing.</param>
 /// <param name="AcceptanceRate">The share of moves accepted in the batch just finished.</param>
 /// <param name="CurrentScore">The current state's score.</param>
@@ -60,7 +60,7 @@ public readonly record struct SearchProgress(
 /// <summary>The outcome of a run. The best state is written to the caller's <c>ref</c> state, not held here.</summary>
 /// <param name="BestScore">The best score found.</param>
 /// <param name="Iterations">Iterations run, across all restarts.</param>
-/// <param name="Evaluations">Calls to <c>Evaluate</c>, across all restarts.</param>
+/// <param name="Evaluations">Candidate evaluations (calls to <c>Evaluate</c> or <c>ProposeMove</c>), across all restarts.</param>
 /// <param name="Elapsed">Wall-clock duration of the run.</param>
 /// <param name="StopReason">The rule that stopped the run.</param>
 /// <param name="RestartsCompleted">Climbs finished (random restart only; 0 otherwise).</param>

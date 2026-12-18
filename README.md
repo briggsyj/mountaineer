@@ -32,26 +32,37 @@ public struct Distance : IProblem<int>
 var problem = new Distance();
 var best = 0;
 
-var options = AnnealingOptions.Create(new GeometricCooling(initial: 10.0, alpha: 0.99)) with
+var result = SimulatedAnnealing.Run(ref problem, ref best, new AnnealingOptions
 {
     Seed = 42,
     Stop = Stop.After(iterations: 100_000, targetScore: 0),
-};
-
-SearchResult result = SimulatedAnnealing.Run(ref problem, ref best, options);
+});
 // best == 137, result.StopReason == StopReason.TargetScore
 ```
+
+There is no temperature to tune. The starting temperature is estimated from a sample of moves (so that about 80% of worsening moves are accepted at first), and the default schedule cools geometrically over the iteration budget. To choose them yourself, pass a schedule and set `InitialTemperature`:
+
+```csharp
+var options = new AnnealingOptions { Seed = 42, InitialTemperature = 10, Stop = Stop.After(iterations: 100_000) };
+SimulatedAnnealing.Run(ref problem, ref best, new AdaptiveCooling(targetAcceptance: 0.3), options);
+```
+
+Schedules (`GeometricCooling`, `LinearCooling`, `LogarithmicCooling`, `AdaptiveCooling`) describe the shape of the cooling relative to the starting temperature, so the same schedule works whatever the scale of your scores.
 
 Hill climbing works the same way: `HillClimbing.FirstImprovement`, `Stochastic`, `SteepestAscent` (needs `IEnumerableNeighbourhood<TState>`), `RandomRestart` (needs `IRandomisable<TState>`) and `RandomRestartSteepestAscent`. A missing capability is a compile error, not a runtime exception.
 
 States that own a buffer (such as a tour) allocate it once: `Copy` creates the buffer when the destination has none, which happens only at start-up. See [`samples/`](samples) for Rastrigin (inline-array state) and the travelling salesman (buffer state).
+
+### Delta evaluation
+
+When a move changes a state only a little, score the change instead of the whole state. Implement `IIncrementalProblem<TState>` (`ProposeMove` returns the score change and remembers the move; `ApplyMove` applies it) and call `SimulatedAnnealing.RunIncremental`. A rejected move then costs no full evaluation and no copy. On the 60-city travelling-salesman sample, 2-opt delta evaluation runs about 5× faster than full evaluation. The running score is re-anchored with `Evaluate` once per batch and on every new best, so the reported best score is always exact.
 
 ### Static problems
 
 A problem with no data of its own can be a type instead of an instance, using static abstract members (`IStaticProblem<TState>` and its enumerable and randomisable variants):
 
 ```csharp
-SimulatedAnnealing.Run<Rastrigin, RastriginState, GeometricCooling>(ref best, options);
+SimulatedAnnealing.Run<Rastrigin, RastriginState>(ref best, options);
 ```
 
 Use this only for data-free problems. A problem that holds data, such as a distance matrix, should use the instance API: data in static fields is shared by every run in the process, so concurrent runs with different data are unsafe.
@@ -66,7 +77,7 @@ var result = await Trial
     {
         var problem = new Distance();
         var state = 0;
-        return SimulatedAnnealing.Run(ref problem, ref state, options with { Seed = ctx.Seed, Stop = ctx.Stop });
+        return SimulatedAnnealing.Run(ref problem, ref state, new AnnealingOptions { Seed = ctx.Seed, Stop = ctx.Stop });
     })
     .Runs(100)
     .StopAfter(iterations: 20_000)

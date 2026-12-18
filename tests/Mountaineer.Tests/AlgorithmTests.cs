@@ -159,14 +159,16 @@ public class AlgorithmTests
         var rates = new List<double>();
         var problem = new AlwaysWorse();
         var state = 0L;
-        var options = AnnealingOptions.Create(new RecordingCooling(temperature, rates)) with
+        var cooling = new RecordingCooling(rates);
+        var options = new AnnealingOptions
         {
+            InitialTemperature = temperature,
             Seed = 11,
             BatchSize = 1_000,
             Stop = Stop.After(iterations: 200_000),
         };
 
-        SimulatedAnnealing.Run(ref problem, ref state, options);
+        SimulatedAnnealing.Run(ref problem, ref state, cooling, options);
 
         var observed = rates.Average();
         Assert.Equal(Math.Exp(-1.0 / temperature), observed, tolerance: 0.005);
@@ -177,7 +179,7 @@ public class AlgorithmTests
     {
         var problem = new FixedNeighbour { Proposal = -5.0 };
         var state = 0.0;
-        var result = SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new RecordingCooling(1e-12)) with { Stop = Stop.After(iterations: 1) });
+        var result = SimulatedAnnealing.Run(ref problem, ref state, new RecordingCooling(), new AnnealingOptions { InitialTemperature = 1e-12, Stop = Stop.After(iterations: 1) });
         Assert.Equal(-5.0, result.BestScore);
         Assert.Equal(-5.0, state);
     }
@@ -187,13 +189,15 @@ public class AlgorithmTests
     {
         var problem = new Lattice(target: 7);
         var state = default(LatticeState);
-        var options = AnnealingOptions.Create(new GeometricCooling(initial: 5.0, alpha: 0.95)) with
+        var cooling = new GeometricCooling(0.95);
+        var options = new AnnealingOptions
         {
+            InitialTemperature = 5.0,
             Seed = 42,
             Stop = Stop.After(iterations: 50_000),
         };
 
-        var result = SimulatedAnnealing.Run(ref problem, ref state, options);
+        var result = SimulatedAnnealing.Run(ref problem, ref state, cooling, options);
 
         Assert.Equal(0.0, result.BestScore);
         Assert.Equal(result.BestScore, problem.Evaluate(in state));
@@ -221,13 +225,15 @@ public class AlgorithmTests
     {
         var problem = new OneMax(16);
         var state = problem.NewState();
-        var options = AnnealingOptions.Create(new GeometricCooling(1.0, 0.9)) with
+        var cooling = new GeometricCooling(0.9);
+        var options = new AnnealingOptions
         {
+            InitialTemperature = 1.0,
             Objective = Objective.Maximise,
             Stop = Stop.After(iterations: 1_000_000, targetScore: 16),
         };
 
-        var result = SimulatedAnnealing.Run(ref problem, ref state, options);
+        var result = SimulatedAnnealing.Run(ref problem, ref state, cooling, options);
         Assert.Equal(StopReason.TargetScore, result.StopReason);
         Assert.Equal(16.0, result.BestScore);
     }
@@ -251,8 +257,9 @@ public class AlgorithmTests
         var problem = new Lattice(target: 9);
         var state = default(LatticeState);
         var observer = CountingObserver<LatticeState>.Create();
-        var options = AnnealingOptions.Create(new GeometricCooling(1.0, 0.9)) with { BatchSize = 50, Stop = Stop.After(iterations: 10_000) };
-        SimulatedAnnealing.Run(ref problem, ref state, options, ref observer);
+        var cooling = new GeometricCooling(0.9);
+        var options = new AnnealingOptions { InitialTemperature = 1.0, BatchSize = 50, Stop = Stop.After(iterations: 10_000) };
+        SimulatedAnnealing.Run(ref problem, ref state, cooling, options, ref observer);
 
         Assert.True(observer.Improvements > 0);
         Assert.Equal(200, observer.Batches);
@@ -303,7 +310,7 @@ public class AlgorithmTests
         cts.Cancel();
         var problem = new Lattice(target: 4);
         var state = default(LatticeState);
-        var result = SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new GeometricCooling(1, 0.9)) with { Stop = Stop.When(cts.Token) });
+        var result = SimulatedAnnealing.Run(ref problem, ref state, new GeometricCooling(0.9), new AnnealingOptions { InitialTemperature = 1, Stop = Stop.When(cts.Token) });
         Assert.Equal(StopReason.Cancelled, result.StopReason);
     }
 

@@ -77,14 +77,29 @@ public class CompileTimeTests
         AssertFails("""
             public sealed class CC : ICoolingSchedule
             {
-                public double InitialTemperature => 1;
-                public double Next(double t, long i, double a) => t;
+                public double Next(in CoolingStep step) => step.Temperature;
             }
             public static class T
             {
                 public static void Go()
                 {
-                    var o = AnnealingOptions.Create(new CC());
+                    var p = new P(); var s = new S();
+                    SimulatedAnnealing.Run(ref p, ref s, new CC(), new AnnealingOptions { Stop = Stop.After(iterations: 10) });
+                }
+            }
+            """);
+    }
+
+    [Fact]
+    public void Incremental_annealing_without_delta_evaluation_fails_to_compile()
+    {
+        AssertFails("""
+            public static class T
+            {
+                public static void Go()
+                {
+                    var p = new P(); var s = new S();
+                    SimulatedAnnealing.RunIncremental(ref p, ref s, new AnnealingOptions { Stop = Stop.After(iterations: 10) });
                 }
             }
             """);
@@ -152,7 +167,7 @@ public class CompileTimeTests
                     var o = new ClimbOptions { Stop = Stop.After(iterations: 10) };
                     HillClimbing.FirstImprovement(ref p, ref s, o);
                     HillClimbing.Stochastic(ref p, ref s, o);
-                    SimulatedAnnealing.Run(ref p, ref s, AnnealingOptions.Create(new GeometricCooling(1, 0.9)) with { Stop = Stop.After(iterations: 10) });
+                    SimulatedAnnealing.Run(ref p, ref s, new AnnealingOptions { Stop = Stop.After(iterations: 10) });
                 }
             }
             """);

@@ -33,8 +33,10 @@ public class AnnealingBenchmark
     public double Mountaineer()
     {
         var state = Rastrigin8.Start();
-        var options = AnnealingOptions.Create(new GeometricCooling(10.0, 0.999)) with
+        var cooling = new GeometricCooling(0.999);
+        var options = new AnnealingOptions
         {
+            InitialTemperature = 10.0,
             Seed = 42,
             Stop = Stop.After(iterations: Iterations),
         };
@@ -42,17 +44,17 @@ public class AnnealingBenchmark
         {
             var scalar = default(Scalar);
             var x = 3.0;
-            return SimulatedAnnealing.Run(ref scalar, ref x, options).BestScore;
+            return SimulatedAnnealing.Run(ref scalar, ref x, cooling, options).BestScore;
         }
 
         if (Problem == "Sphere")
         {
             var sphere = default(Sphere8);
-            return SimulatedAnnealing.Run(ref sphere, ref state, options).BestScore;
+            return SimulatedAnnealing.Run(ref sphere, ref state, cooling, options).BestScore;
         }
 
         var problem = default(Rastrigin8);
-        return SimulatedAnnealing.Run(ref problem, ref state, options).BestScore;
+        return SimulatedAnnealing.Run(ref problem, ref state, cooling, options).BestScore;
     }
 }
 

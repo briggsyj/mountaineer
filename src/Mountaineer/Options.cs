@@ -50,17 +50,22 @@ public readonly record struct RestartOptions
 }
 
 /// <summary>Options for simulated annealing.</summary>
-/// <typeparam name="TCooling">The cooling schedule type.</typeparam>
-/// <remarks>Create with <see cref="AnnealingOptions.Create{TCooling}"/> and adjust with <c>with</c>.</remarks>
-public readonly record struct AnnealingOptions<TCooling>
-    where TCooling : struct, ICoolingSchedule
+/// <remarks>
+/// <para>Numeric options left at 0 use their documented default, so <c>default(AnnealingOptions)</c> is valid apart from <see cref="Stop"/>.</para>
+/// <para>
+/// The cooling schedule is not an option: pass it to <see cref="SimulatedAnnealing"/> as an argument, or
+/// leave it out to use <see cref="GeometricCooling.Over"/> the iteration budget. Keeping it out of the
+/// options keeps this type non-generic, so <c>new AnnealingOptions { ... }</c> works without naming a
+/// schedule type.
+/// </para>
+/// </remarks>
+public readonly record struct AnnealingOptions
 {
-    /// <summary>Creates options with the given cooling schedule and defaults for everything else.</summary>
-    /// <param name="cooling">The cooling schedule.</param>
-    public AnnealingOptions(TCooling cooling) => Cooling = cooling;
+    /// <summary>The batch size used when <see cref="BatchSize"/> is 0.</summary>
+    public const int DefaultBatchSize = 100;
 
-    /// <summary>The cooling schedule. Each run starts from a copy of it.</summary>
-    public TCooling Cooling { get; init; }
+    /// <summary>The initial acceptance rate used when <see cref="InitialAcceptance"/> is 0.</summary>
+    public const double DefaultInitialAcceptance = 0.8;
 
     /// <summary>Whether lower or higher scores are better. Defaults to <see cref="Objective.Minimise"/>.</summary>
     public Objective Objective { get; init; }
@@ -68,19 +73,26 @@ public readonly record struct AnnealingOptions<TCooling>
     /// <summary>Seed for the run's <see cref="Rng"/>. Ignored by overloads that take a <c>ref Rng</c>.</summary>
     public ulong Seed { get; init; }
 
-    /// <summary>Stopping rules. At least one is required.</summary>
+    /// <summary>Stopping rules. At least one rule that ends the run on its own is required.</summary>
     public Stop Stop { get; init; }
 
     /// <summary>Iterations per batch. The temperature is updated, and observers notified, once per batch. 0 means 100.</summary>
     public int BatchSize { get; init; }
-}
 
-/// <summary>Factory for <see cref="AnnealingOptions{TCooling}"/> that infers the cooling type.</summary>
-public static class AnnealingOptions
-{
-    /// <summary>Creates annealing options with the given cooling schedule.</summary>
-    /// <typeparam name="TCooling">The cooling schedule type, inferred.</typeparam>
-    /// <param name="cooling">The cooling schedule.</param>
-    public static AnnealingOptions<TCooling> Create<TCooling>(TCooling cooling)
-        where TCooling : struct, ICoolingSchedule => new(cooling);
+    /// <summary>
+    /// The starting temperature. 0 (the default) estimates it from the problem, so that a typical
+    /// worsening move is accepted with probability <see cref="InitialAcceptance"/> at the start.
+    /// </summary>
+    /// <remarks>
+    /// The estimate samples <see cref="BatchSize"/> neighbours of the starting state before the run
+    /// begins, using the run's <see cref="Rng"/>, so it is repeatable. Those evaluations are counted in
+    /// <see cref="SearchResult.Evaluations"/> but not in <see cref="SearchResult.Iterations"/>.
+    /// </remarks>
+    public double InitialTemperature { get; init; }
+
+    /// <summary>
+    /// The share of worsening moves to accept at the start when the initial temperature is estimated,
+    /// in (0, 1). 0 means 0.8. Ignored when <see cref="InitialTemperature"/> is set.
+    /// </summary>
+    public double InitialAcceptance { get; init; }
 }

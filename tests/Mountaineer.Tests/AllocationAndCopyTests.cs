@@ -29,8 +29,9 @@ public class AllocationAndCopyTests
             "steepest" => HillClimbing.SteepestAscent(ref problem, ref state, climb),
             "restart" => HillClimbing.RandomRestart(ref problem, ref state, restart),
             "restart-steepest" => HillClimbing.RandomRestartSteepestAscent(ref problem, ref state, restart),
-            _ => SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new AdaptiveCooling(2.0)) with
+            _ => SimulatedAnnealing.Run(ref problem, ref state, new AdaptiveCooling(), new AnnealingOptions
             {
+                InitialTemperature = 2.0,
                 Seed = 1,
                 Stop = Stop.After(iterations: iterations),
             }),
@@ -84,8 +85,9 @@ public class AllocationAndCopyTests
                 case "restart": HillClimbing.RandomRestart(ref problem, ref state, restart, ref observer); break;
                 case "restart-steepest": HillClimbing.RandomRestartSteepestAscent(ref problem, ref state, restart with { Restarts = 30_000, BatchSize = 1 }, ref observer); break;
                 default:
-                    SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new LogarithmicCooling(1.0)) with
+                    SimulatedAnnealing.Run(ref problem, ref state, new LogarithmicCooling(1.0), new AnnealingOptions
                     {
+                        InitialTemperature = 1.0,
                         Seed = 1,
                         Objective = Objective.Maximise,
                         BatchSize = 1_000,
@@ -107,6 +109,33 @@ public class AllocationAndCopyTests
     }
 
     [Fact]
+    public void Incremental_annealing_allocates_nothing_after_start_up()
+    {
+        var weights = new double[64];
+        Array.Fill(weights, 1.0);
+        var observer = CountingObserver<Bits>.Create(Objective.Maximise);
+
+        // Two passes, as above: only the second, JIT-warm pass is measured.
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var problem = new IncrementalOneMax(weights);
+            var state = problem.NewState();
+            observer = CountingObserver<Bits>.Create(Objective.Maximise);
+            var result = SimulatedAnnealing.RunIncremental(ref problem, ref state, new AdaptiveCooling(), new AnnealingOptions
+            {
+                Seed = 1,
+                Objective = Objective.Maximise,
+                BatchSize = 1_000,
+                Stop = Stop.After(iterations: Million),
+            }, ref observer);
+            Assert.Equal(Million, result.Iterations);
+        }
+
+        Assert.True(observer.Batches > 100);
+        Assert.Equal(0, observer.LastBatchBytes - observer.FirstBatchBytes);
+    }
+
+    [Fact]
     public void Problem_is_passed_by_reference_not_copied()
     {
         var problem = new MinimalProblem();
@@ -117,7 +146,7 @@ public class AllocationAndCopyTests
         Assert.Equal(result.Evaluations, problem.Evaluations);
 
         problem.Evaluations = 0;
-        result = SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new GeometricCooling(1, 0.9)) with { Stop = Stop.After(iterations: 500) });
+        result = SimulatedAnnealing.Run(ref problem, ref state, new GeometricCooling(0.9), new AnnealingOptions { InitialTemperature = 1, Stop = Stop.After(iterations: 500) });
         Assert.Equal(result.Evaluations, problem.Evaluations);
     }
 
@@ -129,8 +158,9 @@ public class AllocationAndCopyTests
         var callerBuffer = state.Values;
         var observer = CountingObserver<Bits>.Create(Objective.Maximise);
 
-        SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new GeometricCooling(0.5, 0.95)) with
+        SimulatedAnnealing.Run(ref problem, ref state, new GeometricCooling(0.95), new AnnealingOptions
         {
+            InitialTemperature = 0.5,
             Objective = Objective.Maximise,
             Stop = Stop.After(iterations: 50_000),
         }, ref observer);

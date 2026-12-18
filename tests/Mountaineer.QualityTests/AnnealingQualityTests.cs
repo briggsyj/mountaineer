@@ -15,8 +15,9 @@ namespace Mountaineer.QualityTests;
 [Trait("Category", "Quality")]
 public class AnnealingQualityTests
 {
-    private static readonly AnnealingOptions<GeometricCooling> Annealing =
-        AnnealingOptions.Create(new GeometricCooling(initial: 20.0, alpha: 0.97)) with { BatchSize = 50 };
+    private static readonly GeometricCooling Cooling = new(alpha: 0.97);
+
+    private static readonly AnnealingOptions Annealing = new() { InitialTemperature = 20.0, BatchSize = 50 };
 
     // Budgets are set so roughly 80% of runs succeed: a regression in either direction moves the
     // success rate, where a budget that every run beats easily would hide it.
@@ -28,7 +29,7 @@ public class AnnealingQualityTests
             {
                 var problem = new RuggedLine();
                 var state = 0;
-                return SimulatedAnnealing.Run(ref problem, ref state, Annealing with { Seed = ctx.Seed, Stop = ctx.Stop });
+                return SimulatedAnnealing.Run(ref problem, ref state, Cooling, Annealing with { Seed = ctx.Seed, Stop = ctx.Stop });
             })
             .Runs(100)
             .StopAfter(iterations: 1_500)

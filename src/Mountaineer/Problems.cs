@@ -64,3 +64,38 @@ public interface IRandomisable<TState> : IProblem<TState>
     /// <param name="rng">The run's random number generator.</param>
     void Randomise(ref TState state, ref Rng rng);
 }
+
+/// <summary>
+/// A problem that can score a move without applying it (delta evaluation). Used by
+/// <see cref="SimulatedAnnealing.RunIncremental{TProblem, TState}(ref TProblem, ref TState, in AnnealingOptions)"/>.
+/// </summary>
+/// <typeparam name="TState">The state type.</typeparam>
+/// <remarks>
+/// <para>
+/// Many neighbourhoods change a state only a little: a 2-opt move reverses one segment of a tour, a
+/// bit-flip changes one variable. Scoring that change directly is often O(1) where a full
+/// <see cref="IProblem{TState}.Evaluate"/> is O(n), and a rejected move then costs no copying at all,
+/// because the state is only touched when a move is accepted.
+/// </para>
+/// <para>
+/// The problem remembers the move between <see cref="ProposeMove"/> and <see cref="ApplyMove"/>, which
+/// is why algorithms pass it by <c>ref</c>. Keeping the move inside the problem, rather than as a
+/// separate generic move type, lets C# infer every type argument at the call site.
+/// </para>
+/// </remarks>
+public interface IIncrementalProblem<TState> : IProblem<TState>
+    where TState : struct
+{
+    /// <summary>
+    /// Picks a random move from <paramref name="current"/>, remembers it, and returns how much the score
+    /// would change if it were applied (new score − current score).
+    /// </summary>
+    /// <param name="current">The state to move from. Must not be modified.</param>
+    /// <param name="rng">The run's random number generator.</param>
+    /// <returns>The score change. Its sign follows the raw score, whatever the objective.</returns>
+    double ProposeMove(in TState current, ref Rng rng);
+
+    /// <summary>Applies the move most recently returned by <see cref="ProposeMove"/>.</summary>
+    /// <param name="state">The state the move was proposed from, to update in place.</param>
+    void ApplyMove(ref TState state);
+}
