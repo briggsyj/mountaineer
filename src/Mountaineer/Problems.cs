@@ -16,7 +16,8 @@ public interface IProblem<TState>
 {
     /// <summary>Scores a state. Whether lower or higher is better is set by the options' <see cref="Objective"/>.</summary>
     /// <param name="state">The state to score.</param>
-    /// <returns>The objective value.</returns>
+    /// <returns>The objective value. <see cref="double.NaN"/> is treated as the worst possible score, so a
+    /// state that scores NaN is never accepted as an improvement.</returns>
     double Evaluate(in TState state);
 
     /// <summary>Writes a random neighbour of <paramref name="current"/> into <paramref name="candidate"/>.</summary>

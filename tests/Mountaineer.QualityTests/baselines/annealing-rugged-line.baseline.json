@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "annealing-rugged-line",
-  "createdUtc": "2026-12-18T11:38:09.7948704+00:00",
+  "createdUtc": "2026-12-18T12:48:46.8655995+00:00",
   "environment": {
     "mountaineerVersion": "0.1.0",
     "runtime": ".NET 10.0",
@@ -14,20 +14,13 @@
       "start": 1
     },
     "stop": {
-      "iterations": 20000,
+      "iterations": 1500,
       "targetScore": 0
     },
     "objective": "minimise",
-    "configHash": "sha256:93944666e279daff6e6a4c1cda3a124911b567a6fdb2c5c641b5d3ad6b849a37"
+    "configHash": "sha256:c6b07487cc3664f1cd3aa23dd2794727fe6c126015d8edd6e72f054c0e6a0c0c"
   },
   "metrics": {
-    "evaluationsP90": {
-      "value": 1568.3,
-      "tolerance": {
-        "relative": 0.15
-      },
-      "direction": "lowerIsBetter"
-    },
     "medianIterationsToConverge": {
       "value": 1066,
       "tolerance": {
@@ -36,7 +29,7 @@
       "direction": "lowerIsBetter"
     },
     "successRate": {
-      "value": 1,
+      "value": 0.84,
       "tolerance": {
         "absolute": 0.05
       },

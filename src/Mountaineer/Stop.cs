@@ -17,21 +17,37 @@ namespace Mountaineer;
 /// </example>
 public readonly record struct Stop
 {
-    /// <summary>Stops after this many iterations. <c>null</c> means no limit.</summary>
-    public long? MaxIterations { get; init; }
+    private readonly long? _maxIterations;
+    private readonly TimeSpan? _timeLimit;
+    private readonly long? _noImprovementLimit;
+
+    /// <summary>Stops after this many iterations. <c>null</c> means no limit. Must not be negative.</summary>
+    public long? MaxIterations
+    {
+        get => _maxIterations;
+        init => _maxIterations = value < 0 ? throw new ArgumentOutOfRangeException(nameof(MaxIterations), value, "Must not be negative.") : value;
+    }
 
     /// <summary>Stops once this much wall-clock time has passed. <c>null</c> means no limit.</summary>
-    /// <remarks>Checked every 256 evaluations, so a run can overshoot by up to 255 evaluations.</remarks>
-    public TimeSpan? TimeLimit { get; init; }
+    /// <remarks>The clock is read every 256 evaluations, including inside a neighbourhood scan, so a run overshoots by at most 255 evaluations.</remarks>
+    public TimeSpan? TimeLimit
+    {
+        get => _timeLimit;
+        init => _timeLimit = value < TimeSpan.Zero ? throw new ArgumentOutOfRangeException(nameof(TimeLimit), value, "Must not be negative.") : value;
+    }
 
     /// <summary>Stops once a state at least as good as this score is found. <c>null</c> means no target.</summary>
     public double? TargetScore { get; init; }
 
-    /// <summary>Stops when the best score has not improved for this many iterations. <c>null</c> means no limit.</summary>
-    public long? NoImprovementLimit { get; init; }
+    /// <summary>Stops when the best score has not improved for this many iterations. <c>null</c> means no limit. Must be positive.</summary>
+    public long? NoImprovementLimit
+    {
+        get => _noImprovementLimit;
+        init => _noImprovementLimit = value <= 0 ? throw new ArgumentOutOfRangeException(nameof(NoImprovementLimit), value, "Must be positive.") : value;
+    }
 
     /// <summary>Stops when this token is cancelled.</summary>
-    /// <remarks>Checked every 256 evaluations.</remarks>
+    /// <remarks>Checked every 256 evaluations, including inside a neighbourhood scan.</remarks>
     public CancellationToken CancellationToken { get; init; }
 
     /// <summary>Gets whether any rule is set.</summary>
@@ -45,6 +61,7 @@ public readonly record struct Stop
     /// <param name="targetScore">Target score.</param>
     /// <param name="noImprovement">No-improvement limit, in iterations.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A limit is negative, or the no-improvement limit is not positive.</exception>
     public static Stop After(
         long? iterations = null,
         TimeSpan? time = null,
@@ -52,21 +69,6 @@ public readonly record struct Stop
         long? noImprovement = null,
         CancellationToken cancellationToken = default)
     {
-        if (iterations < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(iterations));
-        }
-
-        if (time < TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(time));
-        }
-
-        if (noImprovement <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(noImprovement));
-        }
-
         return new Stop
         {
             MaxIterations = iterations,

@@ -80,6 +80,8 @@ public sealed class BaselineBuilder
     /// <summary>The baseline name.</summary>
     public string Name { get; }
 
+    internal string CallerFilePath { get; init; } = "";
+
     /// <summary>The folder for this baseline, if overridden.</summary>
     public string? Folder { get; private set; }
 
@@ -88,14 +90,15 @@ public sealed class BaselineBuilder
 
     /// <summary>
     /// Tracks a metric. Its name comes from the property path (<c>m =&gt; m.Evaluations.P90</c> becomes <c>evaluationsP90</c>)
-    /// unless <paramref name="name"/> is given. Direction defaults to higher-is-better for success rate, the trial's
-    /// objective for scores, and lower-is-better otherwise.
+    /// unless <paramref name="name"/> is given. For the built-in <see cref="TrialResult"/> metrics the direction is
+    /// inferred (success rate: higher is better; scores: the trial's objective; iterations, evaluations and
+    /// times: lower is better). For any other metric, <paramref name="direction"/> is required.
     /// </summary>
     /// <param name="metric">Reads the metric.</param>
     /// <param name="tolerance">Allowed movement in the worse direction.</param>
     /// <param name="direction">Which way is better.</param>
     /// <param name="name">Name in the baseline file.</param>
-    /// <param name="timeBased">Whether the metric depends on wall-clock time. Defaults to true when its name mentions time or duration.</param>
+    /// <param name="timeBased">Whether the metric depends on wall-clock time. Inferred for the built-in duration and time-to-converge metrics; false otherwise.</param>
     public BaselineBuilder Track(Expression<Func<TrialResult, double>> metric, Tolerance tolerance, MetricDirection? direction = null, string? name = null, bool? timeBased = null)
     {
         ArgumentNullException.ThrowIfNull(metric);
@@ -103,6 +106,13 @@ public sealed class BaselineBuilder
         if (_metrics.Any(m => m.Name == name))
         {
             throw new ArgumentException($"Metric '{name}' is tracked twice.", nameof(metric));
+        }
+
+        if (direction is null && Infer(name) is null)
+        {
+            throw new ArgumentException(
+                $"Cannot infer which way '{name}' is better, because it is not a built-in TrialResult metric. Pass direction: explicitly.",
+                nameof(direction));
         }
 
         _metrics.Add((name, metric.Compile(), tolerance, direction, timeBased));
@@ -141,15 +151,53 @@ public sealed class BaselineBuilder
 
         return _metrics.Select(m =>
         {
-            var lower = m.Name.ToLowerInvariant();
-            var direction = m.Direction ?? (lower.Contains("success")
-                ? MetricDirection.HigherIsBetter
-                : lower.Contains("score") && result.Settings.Objective == Objective.Maximise
-                    ? MetricDirection.HigherIsBetter
-                    : MetricDirection.LowerIsBetter);
-            var timeBased = m.TimeBased ?? (lower.Contains("time") || lower.Contains("duration"));
+            var inferred = Infer(m.Name);
+            var direction = m.Direction ?? inferred!.Value.Kind switch
+            {
+                MetricKind.Higher => MetricDirection.HigherIsBetter,
+                MetricKind.Score => result.Settings.Objective == Objective.Maximise ? MetricDirection.HigherIsBetter : MetricDirection.LowerIsBetter,
+                _ => MetricDirection.LowerIsBetter,
+            };
+            var timeBased = m.TimeBased ?? (inferred?.TimeBased ?? false);
             return new TrackedMetric(m.Name, m.Select, m.Tolerance, direction, timeBased);
         }).ToArray();
+    }
+
+    private enum MetricKind
+    {
+        Higher,
+        Lower,
+        Score,
+    }
+
+    // Direction is inferred only for names derived from TrialResult's own properties, whose meaning is
+    // known. Guessing from substrings would let a custom metric such as "wins" silently become
+    // lower-is-better, turning real improvements into regressions.
+    private static (MetricKind Kind, bool TimeBased)? Infer(string name)
+    {
+        static bool Under(string name, string root) => name == root || (name.StartsWith(root, StringComparison.Ordinal) && name.Length > root.Length && char.IsUpper(name[root.Length]));
+
+        if (name is "successRate" or "successes")
+        {
+            return (MetricKind.Higher, false);
+        }
+
+        if (name is "bestScore" or "medianScore" or "p10Score" or "p90Score" || Under(name, "scores"))
+        {
+            return (MetricKind.Score, false);
+        }
+
+        if (name is "medianTimeToConverge" or "p90TimeToConverge" || Under(name, "durations") || Under(name, "timeToConverge"))
+        {
+            return (MetricKind.Lower, true);
+        }
+
+        if (name is "medianIterationsToConverge" or "p90IterationsToConverge" || Under(name, "iterations") || Under(name, "evaluations") || Under(name, "iterationsToConverge"))
+        {
+            return (MetricKind.Lower, false);
+        }
+
+        return null;
     }
 
     private static string? NameOf(Expression body)

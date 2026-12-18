@@ -64,11 +64,8 @@ public readonly record struct SearchProgress(
 /// <param name="Elapsed">Wall-clock duration of the run.</param>
 /// <param name="StopReason">The rule that stopped the run.</param>
 /// <param name="RestartsCompleted">Climbs finished (random restart only; 0 otherwise).</param>
-/// <param name="Objective">
-/// The direction the run optimised in. Carried with the result so that consumers such as
-/// Mountaineer.Testing judge success in the same direction as the run, rather than relying on
-/// a second setting that can disagree with the options.
-/// </param>
+/// <param name="Objective">The direction the run optimised in, so tools reading the result (such as
+/// Mountaineer.Testing) rank scores the same way the run did.</param>
 public readonly record struct SearchResult(
     double BestScore,
     long Iterations,

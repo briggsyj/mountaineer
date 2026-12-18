@@ -43,7 +43,7 @@ public class RunnerTests
     {
         var seen = new System.Collections.Concurrent.ConcurrentBag<TrialContext>();
         Trial.Of(ctx => { seen.Add(ctx); return default; })
-            .Seeds(SeedSource.Sequential(start: 10)).Runs(5).StopAfter(iterations: 77).TargetScore(3).Run();
+            .Seeds(SeedSource.Sequential(start: 10)).Runs(5).StopAfter(iterations: 77).TargetScore(3).AllowIdenticalRuns().Run();
 
         Assert.Equal(new ulong[] { 10, 11, 12, 13, 14 }, seen.Select(c => c.Seed).OrderBy(s => s));
         Assert.All(seen, c => Assert.Equal(77, c.Stop.MaxIterations));
@@ -144,47 +144,53 @@ public class RunnerTests
     [Fact]
     public void Maximising_trial_ranks_scores_upwards()
     {
-        var result = Trial.Of(Fake.Scores(s => s, objective: Objective.Maximise)).Runs(10).Objective(Objective.Maximise).TargetScore(8).Run();
-        Assert.Equal(10, result.BestScore);
-        Assert.Equal(3, result.Successes);
-    }
-
-    [Fact]
-    public void Objective_is_read_from_the_runs_when_not_declared()
-    {
-        // A maximising run that falls short of the target must fail, even though the trial never
-        // calls Objective(...). Judging it as minimise would count every shortfall as a success.
         var result = Trial.Of(Fake.Scores(s => s, objective: Objective.Maximise)).Runs(10).TargetScore(8).Run();
         Assert.Equal(Objective.Maximise, result.Settings.Objective);
-        Assert.Equal(3, result.Successes);
         Assert.Equal(10, result.BestScore);
+        Assert.Equal(3, result.Successes);
+
+        // Stating the objective explicitly is allowed when it agrees.
+        Trial.Of(Fake.Scores(s => s, objective: Objective.Maximise)).Runs(10).Objective(Objective.Maximise).TargetScore(8).Run();
     }
 
     [Fact]
-    public void Real_maximising_run_is_judged_upwards_without_a_declared_objective()
+    public void Objective_comes_from_the_runs_so_a_maximising_run_cannot_report_false_successes()
     {
-        var result = Trial
-            .Of(ctx =>
+        // A real maximising run with no .Objective(...) on the trial: falling short of the target is a failure.
+        var result = Trial.Of(ctx =>
             {
                 var problem = new Distance();
                 var state = 0;
-                // Maximising |x - 50| from 0 with a tiny budget cannot reach 1,000.
-                return HillClimbing.FirstImprovement(ref problem, ref state, new ClimbOptions { Seed = ctx.Seed, Objective = Objective.Maximise, Stop = ctx.Stop });
+                return SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new GeometricCooling(1, 0.9)) with
+                {
+                    Objective = Objective.Maximise, // maximise |x - 50|: scores grow, never reach 1e9
+                    Seed = ctx.Seed,
+                    Stop = ctx.Stop,
+                });
             })
-            .Runs(10)
-            .StopAfter(iterations: 20)
-            .TargetScore(1_000)
-            .Run();
+            .Runs(10).StopAfter(iterations: 200).TargetScore(1e9).Run();
 
+        Assert.Equal(Objective.Maximise, result.Settings.Objective);
         Assert.Equal(0, result.Successes);
     }
 
     [Fact]
-    public void Declared_objective_that_disagrees_with_the_runs_throws()
+    public void Trial_objective_that_disagrees_with_the_runs_fails()
     {
-        var trial = Trial.Of(Fake.Scores(s => s)).Runs(10).Objective(Objective.Maximise).TargetScore(8);
-        var error = Assert.Throws<InvalidOperationException>(() => trial.Run());
-        Assert.Contains("Objective(Maximise)", error.Message);
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            Trial.Of(Fake.Scores(s => s, objective: Objective.Maximise)).Runs(10).Objective(Objective.Minimise).TargetScore(8).Run());
+        Assert.Contains("runs reported Maximise", ex.Message);
+    }
+
+    [Fact]
+    public void Identical_runs_fail_unless_allowed()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            Trial.Of(_ => new SearchResult(3, 10, 10, TimeSpan.Zero, StopReason.MaxIterations, 0)).Runs(5).Run());
+        Assert.Contains("ctx.Seed", ex.Message);
+
+        var allowed = Trial.Of(_ => new SearchResult(3, 10, 10, TimeSpan.Zero, StopReason.MaxIterations, 0)).Runs(5).AllowIdenticalRuns().Run();
+        Assert.Equal(5, allowed.Runs);
     }
 
     [Fact]

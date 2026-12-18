@@ -65,7 +65,7 @@ public struct Rng
     {
         if (max <= 0)
         {
-            ThrowMaxNotPositive();
+            throw new ArgumentOutOfRangeException(nameof(max), max, "The upper bound must be positive.");
         }
 
         return (int)NextUIntBelow((ulong)max);
@@ -79,7 +79,7 @@ public struct Rng
     {
         if (max <= min)
         {
-            ThrowMaxNotPositive();
+            ThrowMaxNotAboveMin();
         }
 
         return (int)(min + (long)NextUIntBelow((ulong)((long)max - min)));
@@ -115,6 +115,6 @@ public struct Rng
         return z ^ (z >> 31);
     }
 
-    private static void ThrowMaxNotPositive() =>
+    private static void ThrowMaxNotAboveMin() =>
         throw new ArgumentOutOfRangeException("max", "The upper bound must be greater than the lower bound.");
 }

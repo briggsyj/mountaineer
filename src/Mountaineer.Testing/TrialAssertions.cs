@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace Mountaineer.Testing;
 
@@ -39,6 +40,11 @@ public sealed class TrialAssertions
     /// Asserts that the success rate is at least <paramref name="atLeast"/>, proven by the lower bound of the
     /// Wilson score interval. Fails fast if the trial has too few runs to prove it even with no failures.
     /// </summary>
+    /// <remarks>
+    /// The bound is the lower end of a <em>two-sided</em> interval at <paramref name="confidence"/>, as the spec
+    /// requires, so at the default 0.95 it is effectively a 97.5% one-sided bound: conservative, at the cost of
+    /// needing more runs (73 rather than 59 to prove 95% with no failures).
+    /// </remarks>
     /// <param name="atLeast">Required success rate, from 0 to 1.</param>
     /// <param name="confidence">Two-sided confidence level. Defaults to 0.95.</param>
     public TrialAssertions HaveSuccessRate(double atLeast, double confidence = 0.95)
@@ -132,8 +138,9 @@ public sealed class TrialAssertions
 
     /// <summary>Compares the trial with the committed baseline named after the trial (see <see cref="TrialBuilder.Named"/>).</summary>
     /// <param name="configure">Chooses tracked metrics and tolerances. Defaults track success rate, median score and median evaluations.</param>
-    public TrialAssertions MatchBaseline(Action<BaselineBuilder>? configure = null) =>
-        MatchBaseline(Result.Name ?? throw new InvalidOperationException("The trial has no name. Pass a baseline name, or call Named(...) on the trial."), configure);
+    /// <param name="callerFilePath">Filled in by the compiler; locates the default baselines folder next to the calling test file.</param>
+    public TrialAssertions MatchBaseline(Action<BaselineBuilder>? configure = null, [CallerFilePath] string callerFilePath = "") =>
+        MatchBaseline(Result.Name ?? throw new InvalidOperationException("The trial has no name. Pass a baseline name, or call Named(...) on the trial."), configure, callerFilePath);
 
     /// <summary>
     /// Compares the trial with the committed baseline <c>baselines/&lt;name&gt;.baseline.json</c>. Fails if a tracked
@@ -141,9 +148,10 @@ public sealed class TrialAssertions
     /// </summary>
     /// <param name="name">The baseline name.</param>
     /// <param name="configure">Chooses tracked metrics and tolerances. Defaults track success rate, median score and median evaluations.</param>
-    public TrialAssertions MatchBaseline(string name, Action<BaselineBuilder>? configure = null)
+    /// <param name="callerFilePath">Filled in by the compiler; locates the default baselines folder next to the calling test file.</param>
+    public TrialAssertions MatchBaseline(string name, Action<BaselineBuilder>? configure = null, [CallerFilePath] string callerFilePath = "")
     {
-        var builder = new BaselineBuilder(name);
+        var builder = new BaselineBuilder(name) { CallerFilePath = callerFilePath };
         configure?.Invoke(builder);
         var report = Baselines.Check(Result, builder);
         _reports.Add(report);

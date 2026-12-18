@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "restart-rugged-line",
-  "createdUtc": "2026-12-18T11:38:09.9019844+00:00",
+  "createdUtc": "2026-12-18T12:48:20.9370287+00:00",
   "environment": {
     "mountaineerVersion": "0.1.0",
     "runtime": ".NET 10.0",
@@ -36,7 +36,7 @@
       "direction": "lowerIsBetter"
     },
     "successRate": {
-      "value": 0.98,
+      "value": 0.77,
       "tolerance": {
         "absolute": 0.05
       },

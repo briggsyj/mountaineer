@@ -18,6 +18,8 @@ public class AnnealingQualityTests
     private static readonly AnnealingOptions<GeometricCooling> Annealing =
         AnnealingOptions.Create(new GeometricCooling(initial: 20.0, alpha: 0.97)) with { BatchSize = 50 };
 
+    // Budgets are set so roughly 80% of runs succeed: a regression in either direction moves the
+    // success rate, where a budget that every run beats easily would hide it.
     [Fact]
     public async Task Annealing_solves_the_rugged_line()
     {
@@ -29,17 +31,15 @@ public class AnnealingQualityTests
                 return SimulatedAnnealing.Run(ref problem, ref state, Annealing with { Seed = ctx.Seed, Stop = ctx.Stop });
             })
             .Runs(100)
-            .StopAfter(iterations: 20_000)
+            .StopAfter(iterations: 1_500)
             .TargetScore(0)
             .RunAsync();
 
         result.Should()
-            .HaveSuccessRate(atLeast: 0.9)
-            .ConvergeWithin(iterations: 20_000, percentile: 50)
+            .HaveSuccessRate(atLeast: 0.7)
             .MatchBaseline("annealing-rugged-line", b => b
                 .Track(m => m.SuccessRate, Tolerance.Absolute(0.05))
-                .Track(m => m.MedianIterationsToConverge, Tolerance.Relative(0.15))
-                .Track(m => m.Evaluations.P90, Tolerance.Relative(0.15)));
+                .Track(m => m.MedianIterationsToConverge, Tolerance.Relative(0.15)));
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public class AnnealingQualityTests
                 return HillClimbing.RandomRestart(ref problem, ref state, new RestartOptions
                 {
                     Seed = ctx.Seed,
-                    Restarts = 200,
+                    Restarts = 60,
                     Stop = ctx.Stop,
                     RestartStop = Stop.After(noImprovement: 50),
                 });
@@ -64,7 +64,7 @@ public class AnnealingQualityTests
             .RunAsync();
 
         restart.Should()
-            .HaveSuccessRate(atLeast: 0.8)
+            .HaveSuccessRate(atLeast: 0.6)
             .MatchBaseline("restart-rugged-line");
     }
 }

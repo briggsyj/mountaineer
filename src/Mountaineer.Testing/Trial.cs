@@ -48,6 +48,7 @@ public sealed class TrialBuilder
     private SeedSource _seeds = SeedSource.Sequential();
     private Stop _stop;
     private Objective? _objective;
+    private bool _allowIdentical;
     private Func<RunRecord, bool>? _success;
     private double? _target;
     private double _epsilon = 1e-9;
@@ -100,8 +101,9 @@ public sealed class TrialBuilder
     }
 
     /// <summary>
-    /// Declares the objective direction. Optional: by default it is read from each run's
-    /// <see cref="SearchResult.Objective"/>. When set, every run must report the same direction, or the trial throws.
+    /// Asserts the objective direction. Optional: by default the trial uses the direction each run reports in
+    /// <see cref="SearchResult.Objective"/>. If set, the trial fails when a run reports a different direction,
+    /// so a mismatch cannot silently turn shortfalls into successes.
     /// </summary>
     /// <param name="objective">The objective.</param>
     public TrialBuilder Objective(Objective objective)
@@ -157,7 +159,18 @@ public sealed class TrialBuilder
         return this;
     }
 
-    /// <summary>Names the trial. <see cref="TrialAssertions.MatchBaseline(Action{BaselineBuilder})"/> uses it as the baseline name.</summary>
+    /// <summary>
+    /// Allows every run to produce identical results. By default the trial fails in that case, because it
+    /// usually means the run function ignored <see cref="TrialContext.Seed"/>. Call this for deterministic
+    /// algorithms, such as steepest ascent from a fixed start.
+    /// </summary>
+    public TrialBuilder AllowIdenticalRuns()
+    {
+        _allowIdentical = true;
+        return this;
+    }
+
+    /// <summary>Names the trial. <see cref="TrialAssertions.MatchBaseline(Action{BaselineBuilder}, string)"/> uses it as the baseline name.</summary>
     /// <param name="name">The name.</param>
     public TrialBuilder Named(string name)
     {
@@ -184,39 +197,43 @@ public sealed class TrialBuilder
             var start = Stopwatch.GetTimestamp();
             var result = _run(new TrialContext(seeds[i], _stop, i));
             var duration = Stopwatch.GetElapsedTime(start);
-            var record = new RunRecord(seeds[i], result.BestScore, result.Iterations, result.Evaluations, duration, false, result.StopReason);
+            records[i] = new RunRecord(seeds[i], result.BestScore, result.Iterations, result.Evaluations, duration, false, result.StopReason);
             objectives[i] = result.Objective;
-            records[i] = record with { Succeeded = IsSuccess(record, result.Objective) };
         });
 
         var objective = ResolveObjective(objectives);
+        if (!_allowIdentical && runs > 1 && records.All(r => r.BestScore.Equals(records[0].BestScore) && r.Iterations == records[0].Iterations && r.Evaluations == records[0].Evaluations))
+        {
+            throw new InvalidOperationException(
+                $"All {runs} runs produced identical results (score {records[0].BestScore}, {records[0].Iterations} iterations). " +
+                "Did the run function pass ctx.Seed to the algorithm's options? For a deterministic algorithm, call AllowIdenticalRuns().");
+        }
+
         var settings = new TrialSettings(runs, _seeds, _stop, objective, _success is not null || _target is not null, _epsilon);
+        for (var i = 0; i < runs; i++)
+        {
+            records[i] = records[i] with { Succeeded = IsSuccess(records[i], objective) };
+        }
+
         return TrialResult.FromRecords(records, settings, _name);
     }
 
-    /*
-     * Success is judged in the direction each run actually optimised. A separate trial-level setting
-     * that defaulted to minimise used to turn every shortfall of a maximising run into a "success",
-     * a silent false pass, so the declared objective is now only a cross-check.
-     */
-    private Objective ResolveObjective(Objective[] objectives)
+    private Objective ResolveObjective(Objective[] reported)
     {
-        var first = objectives.Length > 0 ? objectives[0] : _objective ?? Mountaineer.Objective.Minimise;
-        foreach (var objective in objectives)
+        var distinct = reported.Distinct().ToArray();
+        if (distinct.Length > 1)
         {
-            if (objective != first)
-            {
-                throw new InvalidOperationException("The trial's runs reported different objectives. Every run must minimise, or every run must maximise.");
-            }
+            throw new InvalidOperationException("Runs in one trial reported different objectives (some minimise, some maximise).");
         }
 
-        if (_objective is { } declared && declared != first)
+        var fromRuns = distinct.Length == 1 ? distinct[0] : Mountaineer.Objective.Minimise;
+        if (_objective is { } chosen && chosen != fromRuns)
         {
             throw new InvalidOperationException(
-                $"The trial declares Objective({declared}) but its runs report {first}. Set the same objective in the algorithm's options, or drop the trial's Objective(...) call.");
+                $"The trial is set to {chosen} but the runs reported {fromRuns}. Set Objective = Objective.{chosen} in the algorithm's options, or remove .Objective(...) from the trial.");
         }
 
-        return first;
+        return fromRuns;
     }
 
     private bool IsSuccess(RunRecord record, Objective objective)

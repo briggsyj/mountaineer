@@ -11,9 +11,9 @@ namespace Mountaineer.Testing.Tests;
 /// <summary>Builds synthetic run results so statistics can be tested exactly.</summary>
 internal static class Fake
 {
-    /// <summary>A run whose score is a pure function of its seed.</summary>
+    /// <summary>A run whose score is a pure function of its seed. Evaluations default to 1,000 + seed % 2, so runs differ.</summary>
     public static Func<TrialContext, SearchResult> Scores(Func<ulong, double> score, Func<ulong, long>? evaluations = null, Objective objective = Objective.Minimise) =>
-        ctx => new SearchResult(score(ctx.Seed), 100, evaluations?.Invoke(ctx.Seed) ?? 1_000, TimeSpan.Zero, StopReason.MaxIterations, 0, objective);
+        ctx => new SearchResult(score(ctx.Seed), 100, evaluations?.Invoke(ctx.Seed) ?? 1_000 + (long)(ctx.Seed % 2), TimeSpan.Zero, StopReason.MaxIterations, 0, objective);
 
     /// <summary>Runs 1..100 where exactly the seeds in <paramref name="failing"/> miss target 0.</summary>
     public static TrialBuilder WithFailures(int runs, ISet<ulong> failing) =>

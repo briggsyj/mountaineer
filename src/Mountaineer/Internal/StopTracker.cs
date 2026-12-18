@@ -12,58 +12,53 @@ namespace Mountaineer.Internal;
 /// Evaluates stopping rules on the hot path. Scores are held as "keys" where lower is always better
 /// (key = score for minimise, −score for maximise).
 /// </summary>
-internal readonly struct StopTracker
+internal struct StopTracker
 {
     /// <summary>
-    /// Evaluations between clock checks. Reading the clock costs far more than an iteration of a cheap
-    /// problem, so it is kept off most iterations. The interval counts evaluations, not iterations,
-    /// because one steepest-ascent or stochastic iteration can run thousands of evaluations; counting
-    /// iterations let a 50 ms time limit run for seconds.
+    /// Evaluations between clock checks. The clock is driven by evaluations rather than iterations
+    /// because an iteration costs one evaluation in first-improvement and annealing but a whole
+    /// neighbourhood in steepest ascent, which would make an iteration-based check overshoot badly.
     /// </summary>
-    public const long ClockInterval = 256;
+    private const long ClockInterval = 256;
 
     private readonly long _maxIterations;
-    private readonly long _deadline;
     private readonly double _targetKey;
     private readonly long _noImprovement;
     private readonly CancellationToken _token;
+    private readonly bool _checkClock;
     private readonly long _timeLimitTicks;
+    private long _deadline;
+    private long _nextClockCheck;
 
     public StopTracker(in Stop stop, double sign, long startTimestamp)
     {
         _maxIterations = stop.MaxIterations ?? long.MaxValue;
+
+        // Capped so that startTimestamp + _timeLimitTicks cannot overflow, even for TimeSpan.MaxValue.
         _timeLimitTicks = stop.TimeLimit is { } limit
-            // Capped so that startTimestamp + limit cannot overflow, even for TimeSpan.MaxValue.
             ? (long)Math.Min(limit.TotalSeconds * Stopwatch.Frequency, long.MaxValue / 4.0)
             : -1;
         _deadline = _timeLimitTicks >= 0 ? startTimestamp + _timeLimitTicks : long.MaxValue;
         _targetKey = stop.TargetScore is { } target ? sign * target : double.NegativeInfinity;
         _noImprovement = stop.NoImprovementLimit ?? long.MaxValue;
         _token = stop.CancellationToken;
-        HasClock = stop.TimeLimit.HasValue || _token.CanBeCanceled;
+        _checkClock = stop.TimeLimit.HasValue || _token.CanBeCanceled;
+        _nextClockCheck = 0;
     }
 
-    private StopTracker(in StopTracker other, long startTimestamp)
+    /// <summary>Makes the time limit count from <paramref name="startTimestamp"/> (used for each restart).</summary>
+    public void Restart(long startTimestamp, long evaluations)
     {
-        this = other;
         _deadline = _timeLimitTicks >= 0 ? startTimestamp + _timeLimitTicks : long.MaxValue;
+        _nextClockCheck = evaluations;
     }
 
-    /// <summary>Gets whether a time limit or cancellable token is set, so the clock needs checking.</summary>
-    public bool HasClock { get; }
-
-    /// <summary>Returns a copy whose time limit counts from <paramref name="startTimestamp"/>.</summary>
-    public StopTracker Restarted(long startTimestamp) => new(this, startTimestamp);
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool TargetReached(double key) => key <= _targetKey;
+    public readonly bool TargetReached(double key) => key <= _targetKey;
 
-    /// <summary>
-    /// Checks the counting rules: iterations and no-improvement. The target score is checked when the
-    /// best improves, and the clock rules by <see cref="CheckClock"/> every <see cref="ClockInterval"/> evaluations.
-    /// </summary>
+    /// <summary>Checks every rule except the target score, which is checked when the best improves.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool ShouldStop(long iterations, long sinceImprovement, out StopReason reason)
+    public bool ShouldStop(long iterations, long sinceImprovement, long evaluations, out StopReason reason)
     {
         if (iterations >= _maxIterations)
         {
@@ -77,13 +72,25 @@ internal readonly struct StopTracker
             return true;
         }
 
+        return ClockExpired(evaluations, out reason);
+    }
+
+    /// <summary>Checks the time limit and cancellation once every <see cref="ClockInterval"/> evaluations.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool ClockExpired(long evaluations, out StopReason reason)
+    {
+        if (_checkClock && evaluations >= _nextClockCheck)
+        {
+            _nextClockCheck = evaluations + ClockInterval;
+            return CheckClock(out reason);
+        }
+
         reason = StopReason.None;
         return false;
     }
 
-    /// <summary>Checks cancellation and the time limit. Kept out of line so the hot loop stays small.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public bool CheckClock(out StopReason reason)
+    private readonly bool CheckClock(out StopReason reason)
     {
         if (_token.IsCancellationRequested)
         {
@@ -106,6 +113,13 @@ internal static class Run
 {
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static double Sign(Objective objective) => objective == Objective.Maximise ? -1.0 : 1.0;
+
+    /// <summary>
+    /// Converts a score to a key (lower is better). NaN becomes +∞, the worst possible key, so every
+    /// variant treats an invalid score the same way: it is never accepted as an improvement.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static double Key(double sign, double score) => double.IsNaN(score) ? double.PositiveInfinity : sign * score;
 
     public static TimeSpan Elapsed(long startTimestamp) =>
         TimeSpan.FromTicks((long)((Stopwatch.GetTimestamp() - startTimestamp) * ((double)TimeSpan.TicksPerSecond / Stopwatch.Frequency)));

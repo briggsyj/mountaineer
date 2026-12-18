@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using System.Threading;
 
 namespace Mountaineer.Tests;
 
@@ -274,57 +273,77 @@ public struct RecordingCooling : ICoolingSchedule
 }
 
 /// <summary>
-/// A problem whose every iteration is expensive: a million neighbours, each costing real work to score.
-/// It exposes clock checks that count iterations rather than evaluations, since one steepest-ascent
-/// iteration here takes far longer than any sensible time limit.
+/// A neighbourhood far too large to scan in one go (100 million neighbours, none better).
+/// Used to check that time limits and cancellation interrupt a scan part-way.
 /// </summary>
-public struct WideNeighbourhood : IEnumerableNeighbourhood<long>
+public struct HugeNeighbourhood : IEnumerableNeighbourhood<long>, IRandomisable<long>
 {
-    public const int Width = 1_000_000;
-
-    /// <summary>Optional: cancels a token after a fixed number of evaluations, for deterministic cancellation tests.</summary>
-    public EvaluationCanceller? Canceller;
+    public const int Width = 100_000_000;
 
     public readonly double Evaluate(in long state)
     {
-        Canceller?.Count();
-        // The loop only makes evaluation costly; the score is the state itself, so lower is always reachable.
-        var work = 0.0;
-        for (var i = 1; i <= 64; i++)
+        // A little work per evaluation so a full scan takes seconds, not milliseconds.
+        var x = (double)state;
+        for (var i = 0; i < 8; i++)
         {
-            work += Math.Sqrt(i + (state & 0xFF));
+            x = Math.Sqrt(x + i + 1.0);
         }
 
-        return state + (work * 0.0);
+        return 1_000_000 + x * 0.0; // every state scores the same: nothing ever improves
     }
 
-    public readonly void Neighbour(in long current, ref long candidate, ref Rng rng) => candidate = current - rng.NextInt(2);
+    public readonly void Neighbour(in long current, ref long candidate, ref Rng rng) => candidate = current + rng.NextInt(1_000);
 
     public readonly void Copy(in long source, ref long destination) => destination = source;
 
     public readonly int NeighbourCount(in long current) => Width;
 
-    public readonly void Neighbour(in long current, int index, ref long candidate) => candidate = current - (index == Width - 1 ? 1 : 0);
+    public readonly void Neighbour(in long current, int index, ref long candidate) => candidate = current + index;
+
+    public readonly void Randomise(ref long state, ref Rng rng) => state = rng.NextInt(1_000);
 }
 
-/// <summary>
-/// Cancels its token on the given evaluation. A timed token fires late when parallel tests keep the
-/// thread pool busy, so cancelling from inside the search pins down exactly when it happens.
-/// </summary>
-public sealed class EvaluationCanceller(long cancelAt) : IDisposable
+/// <summary>Scores NaN for every odd state; even states score their distance from zero.</summary>
+public struct NaNOnOdd : IEnumerableNeighbourhood<long>, IRandomisable<long>
 {
-    private readonly CancellationTokenSource _source = new();
-    private long _evaluations;
+    public readonly double Evaluate(in long state) => (state & 1) != 0 ? double.NaN : Math.Abs(state);
 
-    public CancellationToken Token => _source.Token;
+    public readonly void Neighbour(in long current, ref long candidate, ref Rng rng) => candidate = current + rng.NextInt(-2, 3);
 
-    public void Count()
+    public readonly void Copy(in long source, ref long destination) => destination = source;
+
+    public readonly int NeighbourCount(in long current) => 4;
+
+    public readonly void Neighbour(in long current, int index, ref long candidate) =>
+        candidate = current + index switch { 0 => -2, 1 => -1, 2 => 1, _ => 2 };
+
+    public readonly void Randomise(ref long state, ref Rng rng) => state = 2 * rng.NextInt(-50, 51);
+}
+
+/// <summary>Cancels a token after a set number of evaluations, then counts the evaluations that follow.</summary>
+public struct CancelsPartWay : IProblem<long>
+{
+    public System.Threading.CancellationTokenSource Source;
+    public long CancelAfter;
+    public long Evaluations;
+    public long EvaluationsAfterCancel;
+
+    public double Evaluate(in long state)
     {
-        if (++_evaluations == cancelAt)
+        Evaluations++;
+        if (Evaluations == CancelAfter)
         {
-            _source.Cancel();
+            Source.Cancel();
         }
+        else if (Evaluations > CancelAfter)
+        {
+            EvaluationsAfterCancel++;
+        }
+
+        return 1_000_000; // nothing ever improves
     }
 
-    public void Dispose() => _source.Dispose();
+    public readonly void Neighbour(in long current, ref long candidate, ref Rng rng) => candidate = current + 1;
+
+    public readonly void Copy(in long source, ref long destination) => destination = source;
 }
