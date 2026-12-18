@@ -1,0 +1,33 @@
+# Contributing to Mountaineer
+
+Thanks for your interest in Mountaineer. The project is at the design stage, so the most useful contributions right now are feedback on the specs in [`docs/specs`](docs/specs) and answers to their open questions.
+
+## Ways to contribute
+
+- **Discuss a spec:** open an issue that names the spec and section.
+- **Report a bug:** use the bug report template once there is code to report on.
+- **Suggest a feature:** use the feature request template, and say which problem it solves.
+- **Send a pull request:** for anything beyond a small fix, open an issue first so we can agree on the approach.
+
+## Pull requests
+
+1. Fork the repo and create a branch from `main`.
+2. Keep each pull request focused on one change.
+3. Add or update tests for any behaviour change.
+4. Run `dotnet build` and `dotnet test` locally before pushing (once the solution exists).
+5. Update docs and specs if your change affects them.
+6. Fill in the pull request template.
+
+## Coding style
+
+- Follow the settings in [`.editorconfig`](.editorconfig).
+- Public APIs need XML doc comments.
+- Tests that depend on randomness must use fixed seeds.
+
+## Code of Conduct
+
+This project follows the [Code of Conduct](CODE_OF_CONDUCT.md). By taking part you agree to uphold it.
+
+## License
+
+By contributing, you agree that your contributions are licensed under the project's licence, the [GNU Lesser General Public License, version 3](LICENSE) (`LGPL-3.0-only`).
