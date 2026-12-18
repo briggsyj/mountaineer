@@ -144,9 +144,47 @@ public class RunnerTests
     [Fact]
     public void Maximising_trial_ranks_scores_upwards()
     {
-        var result = Trial.Of(Fake.Scores(s => s)).Runs(10).Objective(Objective.Maximise).TargetScore(8).Run();
+        var result = Trial.Of(Fake.Scores(s => s, objective: Objective.Maximise)).Runs(10).Objective(Objective.Maximise).TargetScore(8).Run();
         Assert.Equal(10, result.BestScore);
         Assert.Equal(3, result.Successes);
+    }
+
+    [Fact]
+    public void Objective_is_read_from_the_runs_when_not_declared()
+    {
+        // A maximising run that falls short of the target must fail, even though the trial never
+        // calls Objective(...). Judging it as minimise would count every shortfall as a success.
+        var result = Trial.Of(Fake.Scores(s => s, objective: Objective.Maximise)).Runs(10).TargetScore(8).Run();
+        Assert.Equal(Objective.Maximise, result.Settings.Objective);
+        Assert.Equal(3, result.Successes);
+        Assert.Equal(10, result.BestScore);
+    }
+
+    [Fact]
+    public void Real_maximising_run_is_judged_upwards_without_a_declared_objective()
+    {
+        var result = Trial
+            .Of(ctx =>
+            {
+                var problem = new Distance();
+                var state = 0;
+                // Maximising |x - 50| from 0 with a tiny budget cannot reach 1,000.
+                return HillClimbing.FirstImprovement(ref problem, ref state, new ClimbOptions { Seed = ctx.Seed, Objective = Objective.Maximise, Stop = ctx.Stop });
+            })
+            .Runs(10)
+            .StopAfter(iterations: 20)
+            .TargetScore(1_000)
+            .Run();
+
+        Assert.Equal(0, result.Successes);
+    }
+
+    [Fact]
+    public void Declared_objective_that_disagrees_with_the_runs_throws()
+    {
+        var trial = Trial.Of(Fake.Scores(s => s)).Runs(10).Objective(Objective.Maximise).TargetScore(8);
+        var error = Assert.Throws<InvalidOperationException>(() => trial.Run());
+        Assert.Contains("Objective(Maximise)", error.Message);
     }
 
     [Fact]

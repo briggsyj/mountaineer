@@ -21,7 +21,7 @@ public readonly record struct Stop
     public long? MaxIterations { get; init; }
 
     /// <summary>Stops once this much wall-clock time has passed. <c>null</c> means no limit.</summary>
-    /// <remarks>Checked every 256 iterations, so a run can overshoot by up to 255 iterations.</remarks>
+    /// <remarks>Checked every 256 evaluations, so a run can overshoot by up to 255 evaluations.</remarks>
     public TimeSpan? TimeLimit { get; init; }
 
     /// <summary>Stops once a state at least as good as this score is found. <c>null</c> means no target.</summary>
@@ -31,7 +31,7 @@ public readonly record struct Stop
     public long? NoImprovementLimit { get; init; }
 
     /// <summary>Stops when this token is cancelled.</summary>
-    /// <remarks>Checked every 256 iterations.</remarks>
+    /// <remarks>Checked every 256 evaluations.</remarks>
     public CancellationToken CancellationToken { get; init; }
 
     /// <summary>Gets whether any rule is set.</summary>

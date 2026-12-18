@@ -356,5 +356,6 @@ public static partial class HillClimbing
     }
 
     private static SearchResult Finish(in ClimbContext ctx, StopReason reason, int restarts) =>
-        new(ctx.Sign * ctx.BestKey, ctx.Iterations, ctx.Evaluations, Run.Elapsed(ctx.Start), reason, restarts);
+        new(ctx.Sign * ctx.BestKey, ctx.Iterations, ctx.Evaluations, Run.Elapsed(ctx.Start), reason, restarts,
+            ctx.Sign < 0 ? Objective.Maximise : Objective.Minimise);
 }

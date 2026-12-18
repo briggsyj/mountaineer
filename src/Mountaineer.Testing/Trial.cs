@@ -47,7 +47,7 @@ public sealed class TrialBuilder
     private int? _runs;
     private SeedSource _seeds = SeedSource.Sequential();
     private Stop _stop;
-    private Objective _objective;
+    private Objective? _objective;
     private Func<RunRecord, bool>? _success;
     private double? _target;
     private double _epsilon = 1e-9;
@@ -99,7 +99,10 @@ public sealed class TrialBuilder
         return this;
     }
 
-    /// <summary>Sets the objective direction used to rank scores. Defaults to <see cref="Mountaineer.Objective.Minimise"/>; match your algorithm's options.</summary>
+    /// <summary>
+    /// Declares the objective direction. Optional: by default it is read from each run's
+    /// <see cref="SearchResult.Objective"/>. When set, every run must report the same direction, or the trial throws.
+    /// </summary>
     /// <param name="objective">The objective.</param>
     public TrialBuilder Objective(Objective objective)
     {
@@ -173,8 +176,8 @@ public sealed class TrialBuilder
     {
         var runs = _runs ?? _seeds.Count ?? 100;
         var seeds = _seeds.Generate(runs);
-        var settings = new TrialSettings(runs, _seeds, _stop, _objective, _success is not null || _target is not null, _epsilon);
         var records = new RunRecord[runs];
+        var objectives = new Objective[runs];
 
         Parallel.For(0, runs, new ParallelOptions { MaxDegreeOfParallelism = _parallelism, CancellationToken = cancellationToken }, i =>
         {
@@ -182,13 +185,41 @@ public sealed class TrialBuilder
             var result = _run(new TrialContext(seeds[i], _stop, i));
             var duration = Stopwatch.GetElapsedTime(start);
             var record = new RunRecord(seeds[i], result.BestScore, result.Iterations, result.Evaluations, duration, false, result.StopReason);
-            records[i] = record with { Succeeded = IsSuccess(record) };
+            objectives[i] = result.Objective;
+            records[i] = record with { Succeeded = IsSuccess(record, result.Objective) };
         });
 
+        var objective = ResolveObjective(objectives);
+        var settings = new TrialSettings(runs, _seeds, _stop, objective, _success is not null || _target is not null, _epsilon);
         return TrialResult.FromRecords(records, settings, _name);
     }
 
-    private bool IsSuccess(RunRecord record)
+    /*
+     * Success is judged in the direction each run actually optimised. A separate trial-level setting
+     * that defaulted to minimise used to turn every shortfall of a maximising run into a "success",
+     * a silent false pass, so the declared objective is now only a cross-check.
+     */
+    private Objective ResolveObjective(Objective[] objectives)
+    {
+        var first = objectives.Length > 0 ? objectives[0] : _objective ?? Mountaineer.Objective.Minimise;
+        foreach (var objective in objectives)
+        {
+            if (objective != first)
+            {
+                throw new InvalidOperationException("The trial's runs reported different objectives. Every run must minimise, or every run must maximise.");
+            }
+        }
+
+        if (_objective is { } declared && declared != first)
+        {
+            throw new InvalidOperationException(
+                $"The trial declares Objective({declared}) but its runs report {first}. Set the same objective in the algorithm's options, or drop the trial's Objective(...) call.");
+        }
+
+        return first;
+    }
+
+    private bool IsSuccess(RunRecord record, Objective objective)
     {
         if (_success is not null)
         {
@@ -197,7 +228,7 @@ public sealed class TrialBuilder
 
         if (_target is { } target)
         {
-            return _objective == Mountaineer.Objective.Maximise
+            return objective == Mountaineer.Objective.Maximise
                 ? Compare.AtLeast(record.BestScore, target, _epsilon)
                 : Compare.AtMost(record.BestScore, target, _epsilon);
         }

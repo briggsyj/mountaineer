@@ -76,6 +76,7 @@ public static partial class SimulatedAnnealing
         long iterations = 0, evaluations = 1, lastImprovement = 0;
         var batchCount = 0;
         var batchAccepted = 0;
+        var nextClockCheck = stop.HasClock ? 0 : long.MaxValue;
 
         StopReason reason;
         if (stop.TargetReached(bestKey))
@@ -84,8 +85,22 @@ public static partial class SimulatedAnnealing
         }
         else
         {
-            while (!stop.ShouldStop(iterations, iterations - lastImprovement, out reason))
+            while (true)
             {
+                if (stop.ShouldStop(iterations, iterations - lastImprovement, out reason))
+                {
+                    break;
+                }
+
+                if (evaluations >= nextClockCheck)
+                {
+                    nextClockCheck = evaluations + StopTracker.ClockInterval;
+                    if (stop.CheckClock(out reason))
+                    {
+                        break;
+                    }
+                }
+
                 problem.Neighbour(in current, ref candidate, ref rng);
                 var key = sign * problem.Evaluate(in candidate);
                 evaluations++;
@@ -127,6 +142,6 @@ public static partial class SimulatedAnnealing
             }
         }
 
-        return new SearchResult(sign * bestKey, iterations, evaluations, Internal.Run.Elapsed(start), reason, 0);
+        return new SearchResult(sign * bestKey, iterations, evaluations, Internal.Run.Elapsed(start), reason, 0, options.Objective);
     }
 }

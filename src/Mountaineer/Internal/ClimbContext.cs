@@ -30,6 +30,12 @@ internal struct ClimbContext
     public int BatchCount;
     public int BatchAccepted;
 
+    /// <summary>
+    /// The evaluation count at which the clock rules are next checked, or <see cref="long.MaxValue"/>
+    /// when no clock rule is set. Counting evaluations bounds the overshoot whatever an iteration costs.
+    /// </summary>
+    public long NextClockCheck;
+
     public ClimbContext(in Stop overall, in Stop local, bool hasLocal, Objective objective, int batchSize, long start)
     {
         Sign = Run.Sign(objective);
@@ -39,6 +45,7 @@ internal struct ClimbContext
         BatchSize = batchSize;
         Start = start;
         BestKey = double.PositiveInfinity;
+        NextClockCheck = Overall.HasClock || (hasLocal && Local.HasClock) ? 0 : long.MaxValue;
     }
 
     public void BeginClimb()
@@ -51,6 +58,44 @@ internal struct ClimbContext
             // Restart-level clock rules use the time since this climb started.
             Local = Local.Restarted(System.Diagnostics.Stopwatch.GetTimestamp());
         }
+    }
+
+    /// <summary>
+    /// Checks the clock rules if <see cref="StopTracker.ClockInterval"/> evaluations have passed since the
+    /// last check. Inner loops that evaluate many neighbours per iteration call this between evaluations.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool ClockExpired(out StopReason reason, out bool local)
+    {
+        if (Evaluations >= NextClockCheck)
+        {
+            return CheckClock(out reason, out local);
+        }
+
+        reason = StopReason.None;
+        local = false;
+        return false;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool CheckClock(out StopReason reason, out bool local)
+    {
+        NextClockCheck = Evaluations + StopTracker.ClockInterval;
+        if (Overall.HasClock && Overall.CheckClock(out reason))
+        {
+            local = false;
+            return true;
+        }
+
+        if (HasLocal && Local.HasClock && Local.CheckClock(out reason))
+        {
+            local = true;
+            return true;
+        }
+
+        reason = StopReason.None;
+        local = false;
+        return false;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -68,8 +113,7 @@ internal struct ClimbContext
             return true;
         }
 
-        local = false;
-        return false;
+        return ClockExpired(out reason, out local);
     }
 
     /// <summary>Records a key reached by the current state. Returns true if a target was reached.</summary>
