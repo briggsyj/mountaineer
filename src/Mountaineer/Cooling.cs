@@ -112,19 +112,21 @@ public struct LogarithmicCooling : ICoolingSchedule
 /// Adaptive cooling: after each batch, moves the temperature towards the value that gives a target
 /// acceptance rate. <c>T ← T × exp(gain × (target − acceptanceRate))</c>, so the temperature falls when
 /// too many moves are accepted and rises when too few are. The target can decay each batch, so the
-/// search still settles.
+/// search still settles. The temperature is clamped to [<see cref="MinimumTemperature"/>,
+/// <see cref="MaximumTemperature"/>], so a long run of rejections cannot push it to infinity.
 /// </summary>
 public struct AdaptiveCooling : ICoolingSchedule
 {
     private double _target;
-    private bool _started;
 
     /// <summary>Creates an adaptive schedule.</summary>
     /// <param name="initial">Starting temperature. Must be positive.</param>
     /// <param name="targetAcceptance">Acceptance rate to aim for, in (0, 1).</param>
     /// <param name="gain">How strongly the temperature reacts. Must be positive.</param>
     /// <param name="targetDecay">Factor applied to the target after each batch, in (0, 1]. 1 keeps it fixed.</param>
-    public AdaptiveCooling(double initial, double targetAcceptance = 0.44, double gain = 1.0, double targetDecay = 1.0)
+    /// <param name="minimum">Lowest temperature. Must be positive and at most <paramref name="initial"/>. Defaults to <paramref name="initial"/> × 1e-12.</param>
+    /// <param name="maximum">Highest temperature. Must be at least <paramref name="initial"/>. Defaults to <paramref name="initial"/> × 1e6.</param>
+    public AdaptiveCooling(double initial, double targetAcceptance = 0.44, double gain = 1.0, double targetDecay = 1.0, double? minimum = null, double? maximum = null)
     {
         Guard.Positive(initial, nameof(initial));
         if (!(targetAcceptance > 0.0 && targetAcceptance < 1.0))
@@ -138,12 +140,22 @@ public struct AdaptiveCooling : ICoolingSchedule
             throw new ArgumentOutOfRangeException(nameof(targetDecay), targetDecay, "Must be in (0, 1].");
         }
 
+        var min = minimum ?? initial * 1e-12;
+        var max = maximum ?? initial * 1e6;
+        Guard.Positive(min, nameof(minimum));
+        Guard.Positive(max, nameof(maximum));
+        if (min > initial || max < initial)
+        {
+            throw new ArgumentOutOfRangeException(nameof(initial), initial, "The initial temperature must lie between the minimum and maximum.");
+        }
+
         InitialTemperature = initial;
         TargetAcceptance = targetAcceptance;
         Gain = gain;
         TargetDecay = targetDecay;
+        MinimumTemperature = min;
+        MaximumTemperature = max;
         _target = targetAcceptance;
-        _started = true;
     }
 
     /// <inheritdoc />
@@ -158,17 +170,21 @@ public struct AdaptiveCooling : ICoolingSchedule
     /// <summary>Factor applied to the target after each batch.</summary>
     public double TargetDecay { get; }
 
+    /// <summary>Lowest temperature the schedule will return.</summary>
+    public double MinimumTemperature { get; }
+
+    /// <summary>Highest temperature the schedule will return.</summary>
+    public double MaximumTemperature { get; }
+
     /// <summary>The acceptance-rate target for the next batch.</summary>
-    public readonly double CurrentTarget => _started ? _target : TargetAcceptance;
+    public readonly double CurrentTarget => _target;
 
     /// <inheritdoc />
     public double Next(double temperature, long iteration, double acceptanceRate)
     {
-        var target = CurrentTarget;
-        var next = temperature * Math.Exp(Gain * (target - acceptanceRate));
-        _target = target * TargetDecay;
-        _started = true;
-        return next;
+        var next = temperature * Math.Exp(Gain * (_target - acceptanceRate));
+        _target *= TargetDecay;
+        return Math.Clamp(next, MinimumTemperature, MaximumTemperature);
     }
 }
 

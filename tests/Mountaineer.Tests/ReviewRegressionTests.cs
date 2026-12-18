@@ -1,0 +1,156 @@
+// Copyright (C) 2026 Mountaineer contributors
+// SPDX-License-Identifier: LGPL-3.0-only
+
+using System;
+using System.Threading;
+using Xunit;
+
+namespace Mountaineer.Tests;
+
+/// <summary>Regression tests for issues raised in the first review of the core library.</summary>
+public class ReviewRegressionTests
+{
+    // A generous bound: CI machines are slow and noisy, but a full scan of HugeNeighbourhood takes seconds.
+    private static readonly TimeSpan Overshoot = TimeSpan.FromMilliseconds(750);
+
+    [Fact]
+    public void Time_limit_interrupts_a_wide_steepest_ascent_scan()
+    {
+        var problem = new HugeNeighbourhood();
+        var state = 1L;
+        var limit = TimeSpan.FromMilliseconds(50);
+        var result = HillClimbing.SteepestAscent(ref problem, ref state, new ClimbOptions { Stop = Stop.After(time: limit) });
+
+        Assert.Equal(StopReason.TimeLimit, result.StopReason);
+        Assert.True(result.Elapsed < limit + Overshoot, $"Elapsed {result.Elapsed.TotalMilliseconds} ms");
+        Assert.Equal(1L, state); // the partial scan found nothing better, so the start state stands
+    }
+
+    [Fact]
+    public void Cancellation_interrupts_a_large_stochastic_sample()
+    {
+        // Cancel from inside the run so the test does not depend on timer threads under load.
+        using var cts = new CancellationTokenSource();
+        var problem = new CancelsPartWay { Source = cts, CancelAfter = 10_000 };
+        var state = 1L;
+        var result = HillClimbing.Stochastic(ref problem, ref state, new ClimbOptions
+        {
+            StochasticSamples = 100_000_000,
+            Stop = Stop.When(cts.Token),
+        });
+
+        Assert.Equal(StopReason.Cancelled, result.StopReason);
+        Assert.Equal(0, result.Iterations); // the first, partial iteration is abandoned
+        Assert.InRange(problem.EvaluationsAfterCancel, 0, 255);
+    }
+
+    [Fact]
+    public void Time_limit_interrupts_restarted_steepest_ascent()
+    {
+        var problem = new HugeNeighbourhood();
+        var state = 1L;
+        var limit = TimeSpan.FromMilliseconds(50);
+        var result = HillClimbing.RandomRestartSteepestAscent(ref problem, ref state, new RestartOptions { Restarts = 5, Stop = Stop.After(time: limit) });
+
+        Assert.Equal(StopReason.TimeLimit, result.StopReason);
+        Assert.True(result.Elapsed < limit + Overshoot, $"Elapsed {result.Elapsed.TotalMilliseconds} ms");
+    }
+
+    [Fact]
+    public void NaN_scores_are_treated_as_the_worst_possible_score()
+    {
+        var problem = new NaNOnOdd();
+        var options = new ClimbOptions { Seed = 3, Stop = Stop.After(iterations: 5_000, targetScore: 0) };
+
+        var state = 1L; // starts on a NaN
+        var first = HillClimbing.FirstImprovement(ref problem, ref state, options);
+        Assert.Equal(0, first.BestScore);
+        Assert.Equal(0L, state);
+
+        state = 1L;
+        var steepest = HillClimbing.SteepestAscent(ref problem, ref state, options);
+        Assert.False(double.IsNaN(steepest.BestScore));
+        Assert.Equal(0L, state & 1);
+
+        state = 1L;
+        var stochastic = HillClimbing.Stochastic(ref problem, ref state, options);
+        Assert.Equal(0, stochastic.BestScore);
+
+        state = 1L;
+        var annealing = SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new GeometricCooling(5, 0.95)) with
+        {
+            Seed = 3,
+            Stop = Stop.After(iterations: 20_000, targetScore: 0),
+        });
+        Assert.Equal(0, annealing.BestScore);
+        Assert.Equal(0L, state);
+
+        state = 1L;
+        var restart = HillClimbing.RandomRestart(ref problem, ref state, new RestartOptions { Seed = 3, Restarts = 5, RestartStop = Stop.After(iterations: 500) });
+        Assert.False(double.IsNaN(restart.BestScore));
+        Assert.Equal(0L, state & 1);
+    }
+
+    [Fact]
+    public void Stop_rules_are_validated_whichever_way_they_are_built()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Stop.After(iterations: 10).OrNoImprovementFor(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Stop.After(iterations: 10).OrAfter(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Stop.AtScore(0).OrAfter(TimeSpan.FromSeconds(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Stop { MaxIterations = -1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Stop { NoImprovementLimit = 0 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Stop { TimeLimit = TimeSpan.FromTicks(-1) });
+    }
+
+    [Fact]
+    public void Default_cooling_schedule_is_rejected()
+    {
+        var problem = new Lattice(target: 0);
+        var state = default(LatticeState);
+        var ex = Assert.Throws<ArgumentException>(() => SimulatedAnnealing.Run(ref problem, ref state, new AnnealingOptions<GeometricCooling> { Stop = Stop.After(iterations: 10) }));
+        Assert.Contains("temperature", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Adaptive_cooling_stays_within_its_bounds()
+    {
+        var cooling = new AdaptiveCooling(1.0, targetAcceptance: 0.5, gain: 50, minimum: 0.01, maximum: 10);
+        var t = cooling.InitialTemperature;
+        for (var i = 0; i < 100; i++)
+        {
+            t = cooling.Next(t, i, acceptanceRate: 0.0); // nothing accepted: heat up as fast as allowed
+        }
+
+        Assert.Equal(10, t);
+        for (var i = 0; i < 100; i++)
+        {
+            t = cooling.Next(t, i, acceptanceRate: 1.0); // everything accepted: cool down as fast as allowed
+        }
+
+        Assert.Equal(0.01, t);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AdaptiveCooling(1.0, minimum: 2.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AdaptiveCooling(1.0, maximum: 0.5));
+    }
+
+    [Theory]
+    [InlineData(Objective.Minimise)]
+    [InlineData(Objective.Maximise)]
+    public void Results_report_the_objective_they_ran_with(Objective objective)
+    {
+        var problem = new MinimalProblem();
+        var state = 0;
+        var climb = HillClimbing.FirstImprovement(ref problem, ref state, new ClimbOptions { Objective = objective, Stop = Stop.After(iterations: 10) });
+        var anneal = SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new GeometricCooling(1, 0.9)) with { Objective = objective, Stop = Stop.After(iterations: 10) });
+
+        Assert.Equal(objective, climb.Objective);
+        Assert.Equal(objective, anneal.Objective);
+    }
+
+    [Fact]
+    public void Rng_rejects_an_empty_range_with_a_clear_message()
+    {
+        var rng = new Rng(1);
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => rng.NextInt(0));
+        Assert.Contains("positive", ex.Message, StringComparison.Ordinal);
+    }
+}

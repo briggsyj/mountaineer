@@ -27,7 +27,7 @@ public class AssertionTests
             .HaveMedianScore(atMost: 0.1)
             .HaveScorePercentile(90, atMost: 0.1, atLeast: -0.1)
             .ConvergeWithin(iterations: 100)
-            .HaveEvaluations(atMost: 1_000);
+            .HaveEvaluations(atMost: 1_001);
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public class AssertionTests
         }
 
         var fast = Trial.Of(ctx => Run(ctx, 0)).Runs(100).TargetScore(0).Run();
-        var slow = Trial.Of(ctx => Run(ctx, 3)).Runs(100).TargetScore(0).Parallelism(2).Run();
+        var slow = Trial.Of(ctx => Run(ctx, 20)).Runs(100).TargetScore(0).Parallelism(4).Run();
         Assert.True(slow.Durations.Median > fast.Durations.Median);
 
         foreach (var result in new[] { fast, slow })

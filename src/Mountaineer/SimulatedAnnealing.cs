@@ -56,13 +56,23 @@ public static partial class SimulatedAnnealing
     {
         Internal.Run.RequireRule(options.Stop, nameof(options));
         Internal.Run.RequireSeeded(rng);
+        var cooling = options.Cooling;
+        var temperature = cooling.InitialTemperature;
+
+        // default(GeometricCooling) and friends have a zero initial temperature, which would silently
+        // turn annealing into a greedy climb.
+        if (!(temperature > 0.0) || double.IsInfinity(temperature))
+        {
+            throw new ArgumentException(
+                $"The cooling schedule's initial temperature must be positive and finite (got {temperature}). Create schedules with their constructors, not default.",
+                nameof(options));
+        }
 
         var start = Stopwatch.GetTimestamp();
         var sign = Internal.Run.Sign(options.Objective);
         var stop = new StopTracker(options.Stop, sign, start);
         var batchSize = Internal.Run.OrDefault(options.BatchSize, DefaultBatchSize);
-        var cooling = options.Cooling;
-        var temperature = cooling.InitialTemperature;
+        var inverseTemperature = 1.0 / temperature;
 
         // Working states, created once. The caller's state holds the best.
         TState a = default, b = default;
@@ -71,12 +81,17 @@ public static partial class SimulatedAnnealing
         ref var current = ref a;
         ref var candidate = ref b;
 
-        var currentKey = sign * problem.Evaluate(in current);
+        var currentKey = Internal.Run.Key(sign, problem.Evaluate(in current));
         var bestKey = currentKey;
         long iterations = 0, evaluations = 1, lastImprovement = 0;
         var batchCount = 0;
         var batchAccepted = 0;
-        var nextClockCheck = stop.HasClock ? 0 : long.MaxValue;
+
+        // Lazy best tracking: the best state stays in the working state that reached it, and is copied
+        // into the caller's state only when the search is about to move away from it (and once at the
+        // end). Improvements often come in streaks, so this copies far less than once per new best.
+        var currentIsBest = true;
+        var bestSaved = true; // the caller's state already holds the starting state
 
         StopReason reason;
         if (stop.TargetReached(bestKey))
@@ -85,42 +100,36 @@ public static partial class SimulatedAnnealing
         }
         else
         {
-            while (true)
+            while (!stop.ShouldStop(iterations, iterations - lastImprovement, evaluations, out reason))
             {
-                if (stop.ShouldStop(iterations, iterations - lastImprovement, out reason))
-                {
-                    break;
-                }
-
-                if (evaluations >= nextClockCheck)
-                {
-                    nextClockCheck = evaluations + StopTracker.ClockInterval;
-                    if (stop.CheckClock(out reason))
-                    {
-                        break;
-                    }
-                }
-
                 problem.Neighbour(in current, ref candidate, ref rng);
-                var key = sign * problem.Evaluate(in candidate);
+                var key = Internal.Run.Key(sign, problem.Evaluate(in candidate));
                 evaluations++;
                 iterations++;
 
                 var delta = key - currentKey;
-                if (delta <= 0.0 || (temperature > 0.0 && rng.NextDouble() < Math.Exp(-delta / temperature)))
+                if (delta <= 0.0 || (temperature > 0.0 && rng.NextDouble() < Math.Exp(-delta * inverseTemperature)))
                 {
+                    var newBest = key < bestKey;
+                    if (!newBest && currentIsBest && !bestSaved)
+                    {
+                        problem.Copy(in current, ref state);
+                        bestSaved = true;
+                    }
+
                     ref var swap = ref current;
                     current = ref candidate;
                     candidate = ref swap;
                     currentKey = key;
+                    currentIsBest = newBest;
                     batchAccepted++;
 
-                    if (key < bestKey)
+                    if (newBest)
                     {
                         bestKey = key;
+                        bestSaved = false;
                         lastImprovement = iterations;
-                        problem.Copy(in current, ref state);
-                        observer.OnImproved(in state, sign * key, iterations);
+                        observer.OnImproved(in current, sign * key, iterations);
                         if (stop.TargetReached(key))
                         {
                             reason = StopReason.TargetScore;
@@ -133,6 +142,7 @@ public static partial class SimulatedAnnealing
                 {
                     var rate = (double)batchAccepted / batchCount;
                     temperature = cooling.Next(temperature, iterations, rate);
+                    inverseTemperature = 1.0 / temperature;
                     batchCount = 0;
                     batchAccepted = 0;
                     var progress = new SearchProgress(
@@ -140,6 +150,11 @@ public static partial class SimulatedAnnealing
                     observer.OnBatch(in progress);
                 }
             }
+        }
+
+        if (!bestSaved)
+        {
+            problem.Copy(in current, ref state);
         }
 
         return new SearchResult(sign * bestKey, iterations, evaluations, Internal.Run.Elapsed(start), reason, 0, options.Objective);

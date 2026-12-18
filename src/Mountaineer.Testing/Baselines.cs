@@ -112,7 +112,9 @@ public static class Baselines
     public static string? Folder { get; set; }
 
     /// <summary>The folder baselines are read from and written to by default.</summary>
-    public static string DefaultFolder()
+    /// <param name="callerFilePath">The calling test's source file, if known. Its project folder is preferred, because
+    /// it does not depend on the build output layout.</param>
+    public static string DefaultFolder(string? callerFilePath = null)
     {
         if (!string.IsNullOrEmpty(Folder))
         {
@@ -125,16 +127,34 @@ public static class Baselines
             return Path.GetFullPath(fromEnvironment);
         }
 
-        // Walk up from the test assembly (bin/<config>/<tfm>/) to the folder holding the project file.
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        // Prefer the project folder of the calling source file. It is independent of output settings such
+        // as UseArtifactsOutput or --output. It is unavailable when the build maps source paths
+        // (ContinuousIntegrationBuild), in which case the file does not exist here and we fall back.
+        if (!string.IsNullOrEmpty(callerFilePath) && File.Exists(callerFilePath) && ProjectFolder(Path.GetDirectoryName(callerFilePath)!) is { } fromSource)
         {
-            if (dir.EnumerateFiles("*.csproj").Any() || dir.EnumerateFiles("*.fsproj").Any())
-            {
-                return Path.Combine(dir.FullName, "baselines");
-            }
+            return Path.Combine(fromSource, "baselines");
+        }
+
+        // Otherwise walk up from the test assembly (bin/<config>/<tfm>/) to the folder holding the project file.
+        if (ProjectFolder(AppContext.BaseDirectory) is { } fromBinaries)
+        {
+            return Path.Combine(fromBinaries, "baselines");
         }
 
         return Path.Combine(Directory.GetCurrentDirectory(), "baselines");
+    }
+
+    private static string? ProjectFolder(string start)
+    {
+        for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
+        {
+            if (dir.EnumerateFiles("*.csproj").Any() || dir.EnumerateFiles("*.fsproj").Any())
+            {
+                return dir.FullName;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Gets whether <c>MOUNTAINEER_UPDATE_BASELINES</c> asks for <paramref name="name"/> to be rewritten.</summary>
@@ -174,7 +194,7 @@ public static class Baselines
     internal static BaselineReport Check(TrialResult result, BaselineBuilder builder)
     {
         var metrics = builder.Resolve(result);
-        var folder = builder.Folder is { } f ? Path.GetFullPath(f) : DefaultFolder();
+        var folder = builder.Folder is { } f ? Path.GetFullPath(f) : DefaultFolder(builder.CallerFilePath);
         var path = Path.Combine(folder, builder.Name + ".baseline.json");
         var current = Build(result, builder.Name, metrics);
         BaselineReport report;
@@ -188,8 +208,11 @@ public static class Baselines
         }
         else if (UpdateRequested(builder.Name))
         {
+            // Compare against the old file before overwriting it, so the report shows what moved.
+            var previous = Read(path);
+            var comparisons = Compare(result, metrics, previous, builder.ConfidenceLevel, current.Environment);
             Write(path, current);
-            report = new BaselineReport(builder.Name, path, BaselineOutcome.Updated, Compare(result, metrics, Read(path), builder.ConfidenceLevel, current.Environment),
+            report = new BaselineReport(builder.Name, path, BaselineOutcome.Updated, comparisons,
                 $"Baseline '{builder.Name}' updated ({UpdateVariable} is set): {path}");
         }
         else
@@ -273,6 +296,8 @@ public static class Baselines
             var (lower, upper) = Statistics.BootstrapInterval(result.Records, sample => metric.Select(result.Resampled(sample)), confidence);
             lower = Math.Min(lower, value);
             upper = Math.Max(upper, value);
+            // Asymmetric on purpose: a regression must clear the tolerance, so noise never fails a build, while an
+            // improvement only has to clear the baseline value, because it merely suggests an update and never fails.
             var allowed = entry.ParsedTolerance().For(entry.Value);
             var outcome = entry.ParsedDirection() == MetricDirection.HigherIsBetter
                 ? (upper < entry.Value - allowed - Testing.Compare.Slack(entry.Value, eps) ? MetricOutcome.Regressed

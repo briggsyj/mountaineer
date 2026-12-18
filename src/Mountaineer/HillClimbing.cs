@@ -21,7 +21,6 @@ public static partial class HillClimbing
     private const int DefaultStochasticSamples = 8;
     private const int DefaultRestarts = 10;
 
-    // ---------------------------------------------------------------- First improvement
 
     /// <summary>First-improvement hill climbing: moves to the first random neighbour that is better than the current state.</summary>
     /// <typeparam name="TProblem">The problem type.</typeparam>
@@ -74,7 +73,6 @@ public static partial class HillClimbing
         return Finish(in ctx, reason, 0);
     }
 
-    // ---------------------------------------------------------------- Stochastic
 
     /// <summary>
     /// Stochastic hill climbing: each iteration samples <see cref="ClimbOptions.StochasticSamples"/> random
@@ -132,7 +130,6 @@ public static partial class HillClimbing
         return Finish(in ctx, reason, 0);
     }
 
-    // ---------------------------------------------------------------- Steepest ascent
 
     /// <summary>
     /// Steepest-ascent hill climbing: each iteration evaluates every neighbour and moves to the best one.
@@ -184,7 +181,6 @@ public static partial class HillClimbing
         where TObserver : struct, ISearchObserver<TState> =>
         SteepestAscent(ref problem, ref state, options, ref observer);
 
-    // ---------------------------------------------------------------- Random restart
 
     /// <summary>
     /// Random-restart hill climbing: runs <see cref="RestartOptions.Restarts"/> first-improvement climbs, each from a
@@ -238,7 +234,7 @@ public static partial class HillClimbing
         {
             ctx.BeginClimb();
             problem.Randomise(ref a, ref rng);
-            var key = ctx.Sign * problem.Evaluate(in a);
+            var key = Run.Key(ctx.Sign, problem.Evaluate(in a));
             ctx.Evaluations++;
 
             StopReason climbReason;
@@ -316,7 +312,7 @@ public static partial class HillClimbing
         {
             ctx.BeginClimb();
             problem.Randomise(ref a, ref rng);
-            var key = ctx.Sign * problem.Evaluate(in a);
+            var key = Run.Key(ctx.Sign, problem.Evaluate(in a));
             ctx.Evaluations++;
 
             StopReason climbReason;
@@ -342,13 +338,12 @@ public static partial class HillClimbing
         return Finish(in ctx, reason, completed);
     }
 
-    // ---------------------------------------------------------------- Helpers
 
     private static double Begin<TProblem, TState>(ref TProblem problem, in TState initial, ref ClimbContext ctx)
         where TProblem : struct, IProblem<TState>
         where TState : struct
     {
-        var key = ctx.Sign * problem.Evaluate(in initial);
+        var key = Run.Key(ctx.Sign, problem.Evaluate(in initial));
         ctx.Evaluations = 1;
         ctx.BestKey = key;
         ctx.BeginClimb();
@@ -356,6 +351,5 @@ public static partial class HillClimbing
     }
 
     private static SearchResult Finish(in ClimbContext ctx, StopReason reason, int restarts) =>
-        new(ctx.Sign * ctx.BestKey, ctx.Iterations, ctx.Evaluations, Run.Elapsed(ctx.Start), reason, restarts,
-            ctx.Sign < 0 ? Objective.Maximise : Objective.Minimise);
+        new(ctx.Sign * ctx.BestKey, ctx.Iterations, ctx.Evaluations, Run.Elapsed(ctx.Start), reason, restarts, ctx.Sign < 0 ? Objective.Maximise : Objective.Minimise);
 }

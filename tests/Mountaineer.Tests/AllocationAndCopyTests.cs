@@ -138,8 +138,9 @@ public class AllocationAndCopyTests
         Assert.Same(callerBuffer, state.Values);
         Assert.All(state.Values, Assert.True);
 
-        // Two working states at start-up, then exactly one copy per new best.
-        Assert.Equal(2 + observer.Improvements, problem.CopyCalls);
+        // Two working states at start-up, then the best is saved lazily: at most one copy per new best
+        // (only when the walk is about to leave a best) plus one final copy.
+        Assert.True(problem.CopyCalls <= 3 + observer.Improvements, $"{problem.CopyCalls} copies for {observer.Improvements} improvements");
     }
 
     [Fact]

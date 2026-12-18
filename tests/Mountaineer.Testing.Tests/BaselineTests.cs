@@ -182,6 +182,47 @@ public sealed class BaselineTests : IDisposable
     }
 
     [Fact]
+    public void Update_report_compares_against_the_old_baseline()
+    {
+        Record("moved", Trial(100));
+        _env.Set(Baselines.UpdateVariable, "moved");
+
+        var report = Trial(150).Should().MatchBaseline("moved", Track).BaselineReports.Single();
+
+        Assert.Equal(BaselineOutcome.Updated, report.Outcome);
+        var median = report.Metrics.Single(m => m.Name == "medianScore");
+        Assert.Equal(100, median.Baseline);
+        Assert.Equal(150, median.Current);
+    }
+
+    [Fact]
+    public void Custom_metrics_need_an_explicit_direction()
+    {
+        var result = Trial(100);
+        var ex = Assert.Throws<ArgumentException>(() => result.Should().MatchBaseline("custom", b => b.Track(m => m.Scores.Max - m.Scores.Min, Tolerance.Absolute(1), name: "wins")));
+        Assert.Contains("direction", ex.Message);
+
+        Assert.Throws<TrialAssertionException>(() => result.Should().MatchBaseline("custom", b => b.Track(m => m.Scores.Max - m.Scores.Min, Tolerance.Absolute(1), MetricDirection.HigherIsBetter, name: "wins")));
+        var json = JsonNode.Parse(File.ReadAllText(_env.BaselinePath("custom")))!;
+        Assert.Equal("higherIsBetter", (string)json["metrics"]!["wins"]!["direction"]!);
+    }
+
+    [Fact]
+    public void Default_folder_prefers_the_calling_source_files_project()
+    {
+        _env.Set(Baselines.FolderVariable, null);
+        var source = Path.Combine(_env.Folder, "proj", "Sub", "MyTests.cs");
+        Directory.CreateDirectory(Path.GetDirectoryName(source)!);
+        File.WriteAllText(source, "");
+        File.WriteAllText(Path.Combine(_env.Folder, "proj", "Proj.csproj"), "<Project />");
+
+        Assert.Equal(Path.Combine(_env.Folder, "proj", "baselines"), Baselines.DefaultFolder(source));
+
+        // A mapped path that doesn't exist on disk (ContinuousIntegrationBuild) falls back to the binaries.
+        Assert.EndsWith(Path.Combine("Mountaineer.Testing.Tests", "baselines"), Baselines.DefaultFolder("/_/tests/Missing.cs"));
+    }
+
+    [Fact]
     public void Update_all_values_are_recognised()
     {
         foreach (var value in new[] { "1", "true", "all", "*" })
