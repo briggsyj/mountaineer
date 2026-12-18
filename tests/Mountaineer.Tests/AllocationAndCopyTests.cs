@@ -41,7 +41,9 @@ public class AllocationAndCopyTests
     [MemberData(nameof(Algorithms))]
     public void Inline_state_run_of_a_million_iterations_allocates_nothing(string algorithm)
     {
-        RunInline(algorithm, 10_000); // warm up: JIT and tiering
+        // Warm up with the same run: on-stack replacement and tier-up of the hot loop can allocate
+        // once on first execution (runtime start-up cost, not per-iteration cost).
+        RunInline(algorithm, Million);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
         var result = RunInline(algorithm, Million);
@@ -55,36 +57,42 @@ public class AllocationAndCopyTests
     [MemberData(nameof(Algorithms))]
     public void Buffer_state_allocates_nothing_after_start_up(string algorithm)
     {
-        var problem = new OneMax(64);
-        var state = problem.NewState();
         var observer = CountingObserver<Bits>.Create(Objective.Maximise);
         var climb = new ClimbOptions { Seed = 1, Objective = Objective.Maximise, BatchSize = 1_000, Stop = Stop.After(iterations: Million) };
         var restart = new RestartOptions { Seed = 1, Objective = Objective.Maximise, Restarts = 4, BatchSize = 1_000, RestartStop = Stop.After(iterations: Million / 4) };
 
-        switch (algorithm)
+        // Two passes: the first warms up the JIT (on-stack replacement can allocate once on first
+        // execution); only the second is measured.
+        for (var pass = 0; pass < 2; pass++)
         {
-            case "first": HillClimbing.FirstImprovement(ref problem, ref state, climb, ref observer); break;
-            case "stochastic": HillClimbing.Stochastic(ref problem, ref state, climb, ref observer); break;
-            case "steepest":
-                // Steepest ascent stops at the optimum quickly; restart it until a million iterations ran.
-                for (long run = 0; run < Million / 64; run++)
-                {
-                    Array.Clear(state.Values);
-                    HillClimbing.SteepestAscent(ref problem, ref state, climb with { BatchSize = 1 }, ref observer);
-                }
+            var problem = new OneMax(64);
+            var state = problem.NewState();
+            observer = CountingObserver<Bits>.Create(Objective.Maximise);
+            switch (algorithm)
+            {
+                case "first": HillClimbing.FirstImprovement(ref problem, ref state, climb, ref observer); break;
+                case "stochastic": HillClimbing.Stochastic(ref problem, ref state, climb, ref observer); break;
+                case "steepest":
+                    // Steepest ascent stops at the optimum quickly; restart it until a million iterations ran.
+                    for (long run = 0; run < Million / 64; run++)
+                    {
+                        Array.Clear(state.Values);
+                        HillClimbing.SteepestAscent(ref problem, ref state, climb with { BatchSize = 1 }, ref observer);
+                    }
 
-                break;
-            case "restart": HillClimbing.RandomRestart(ref problem, ref state, restart, ref observer); break;
-            case "restart-steepest": HillClimbing.RandomRestartSteepestAscent(ref problem, ref state, restart with { Restarts = 30_000, BatchSize = 1 }, ref observer); break;
-            default:
-                SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new LogarithmicCooling(1.0)) with
-                {
-                    Seed = 1,
-                    Objective = Objective.Maximise,
-                    BatchSize = 1_000,
-                    Stop = Stop.After(iterations: Million),
-                }, ref observer);
-                break;
+                    break;
+                case "restart": HillClimbing.RandomRestart(ref problem, ref state, restart, ref observer); break;
+                case "restart-steepest": HillClimbing.RandomRestartSteepestAscent(ref problem, ref state, restart with { Restarts = 30_000, BatchSize = 1 }, ref observer); break;
+                default:
+                    SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new LogarithmicCooling(1.0)) with
+                    {
+                        Seed = 1,
+                        Objective = Objective.Maximise,
+                        BatchSize = 1_000,
+                        Stop = Stop.After(iterations: Million),
+                    }, ref observer);
+                    break;
+            }
         }
 
         Assert.True(observer.Batches > 100);

@@ -107,8 +107,10 @@ public class StaticApiTests
 
         // StaticLattice's target is 25, so steepest ascent would stop early; that variant is still
         // checked for allocation over the iterations it does run.
+        // Warm up with the same run: on-stack replacement and tier-up of the hot loop can allocate
+        // once on first execution (runtime start-up cost, not per-iteration cost).
         var warm = default(LatticeState);
-        RunStatic(algorithm, ref warm, Climb, Restart, Anneal);
+        RunStatic(algorithm, ref warm, climb, restart, anneal);
 
         var state = default(LatticeState);
         var before = GC.GetAllocatedBytesForCurrentThread();
