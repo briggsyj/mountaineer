@@ -37,6 +37,27 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: TestResults
 
+  quality:
+    name: Quality and baseline tests
+    # One fixed OS and runtime, so results are comparable with the committed baselines.
+    runs-on: ubuntu-latest
+    env:
+      MOUNTAINEER_ARTIFACT_DIR: ${{ github.workspace }}/baseline-proposals
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: dotnet test tests/Mountaineer.QualityTests -c Release --filter "Category=Quality"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline-proposals
+          path: baseline-proposals
+          if-no-files-found: ignore
+
   pack:
     name: Pack and check package metadata
     runs-on: ubuntu-latest
@@ -47,9 +68,9 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
-      - run: dotnet pack src/Mountaineer -c Release -o artifacts
+      - run: dotnet pack -c Release -o artifacts
       - name: Check licence and target frameworks
-        run: bash .github/scripts/check-package.sh artifacts/Mountaineer.*.nupkg
+        run: bash .github/scripts/check-package.sh artifacts/*.nupkg
       - uses: actions/upload-artifact@v4
         with:
           name: packages

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`Mountaineer.Testing` is a companion NuGet package for writing unit tests about how well a stochastic optimiser performs: a statistical runner with quality assertions, and regression baselines checked in CI. Status: spec only, nothing is built yet. Benchmark problem suites are out of scope. Design detail, API sketches and open questions are in [design.md](design.md).
+`Mountaineer.Testing` is a companion NuGet package for writing unit tests about how well a stochastic optimiser performs: a statistical runner with quality assertions, and regression baselines checked in CI. Status: implemented in `src/Mountaineer.Testing`, except the optional xUnit and NUnit adapters. Benchmark problem suites are out of scope. Design detail, API sketches and open questions are in [design.md](design.md).
 
 ## Requirements
 
@@ -68,7 +68,7 @@ If N is too small for an assertion to be provable at the chosen confidence, the 
 
 #### Scenario: Too few runs
 - **WHEN** a trial of 20 runs asserts at least 95% success at 95% confidence
-- **THEN** it fails before asserting, with a message that about 59 runs with zero failures are needed
+- **THEN** it fails before asserting, with a message that 73 runs with zero failures are needed
 
 ### Requirement: Machine-independent cost by default
 

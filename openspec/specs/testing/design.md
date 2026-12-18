@@ -1,6 +1,6 @@
 # Mountaineer.Testing design
 
-_Draft, 18 December 2026._
+_18 December 2026. Implemented except the adapters; see Implementation decisions._
 
 The normative requirements are in [spec.md](spec.md). This document holds the design detail behind them: API sketches, file format, CI workflow and open questions.
 
@@ -17,7 +17,7 @@ It has two parts:
 
 Optional extras for xUnit and NUnit are a nice-to-have, covered only where they make parts 1 and 2 easier to use.
 
-**Status:** spec only. Nothing here is built yet.
+**Status:** implemented in `src/Mountaineer.Testing` (v0.1.0, not yet published). The optional xUnit and NUnit adapters are not built yet. Decisions taken during implementation are under [Implementation decisions](#implementation-decisions).
 
 **Out of scope:** a built-in suite of benchmark problems (such as Rastrigin or TSP instances). Users bring their own problems.
 
@@ -54,16 +54,20 @@ The runner executes one algorithm on one problem N times, each with its own seed
 
 ### API sketch
 
-The type names for the core library (`IHillClimber`, `IProblem`) are placeholders until Mountaineer’s own API is fixed.
+Aligned with the core API: a trial wraps a function that runs one struct-generic search and returns its `SearchResult`, using the seed and stop rule the trial hands it.
 
 ```csharp
 var result = await Trial
-    .Of(() => new SteepestAscent<Route>(settings))
-    .On(problem)
+    .Of(ctx =>
+    {
+        var problem = new Route(cities);
+        var tour = problem.NewTour();
+        return HillClimbing.SteepestAscent(ref problem, ref tour, new ClimbOptions { Seed = ctx.Seed, Stop = ctx.Stop });
+    })
     .Runs(100)
     .Seeds(SeedSource.Sequential(start: 1))
     .StopAfter(iterations: 10_000)
-    .SuccessWhen(r => r.BestScore.WithinPercentOf(problem.KnownOptimum, 1.0))
+    .TargetScore(1_010)              // or .SuccessWhen(r => r.BestScore <= knownOptimum * 1.01)
     .RunAsync();
 
 result.Should()
@@ -165,13 +169,13 @@ Tests stay stable through two layers: fixed seeds make each run repeatable, and 
 
 - **Success rate:** asserted on the lower bound of a Wilson score interval at 95% confidence, not on the observed rate. “≥ 95% success” passes only if the data supports it.
 - **Median and percentiles:** asserted on a bootstrap confidence interval (1,000 resamples, seeded) around the statistic.
-- **Sample size check:** if N is too small for the claim to be provable, the runner fails fast with a message such as “Proving ≥ 95% at 95% confidence needs about 59 runs with zero failures”.
+- **Sample size check:** if N is too small for the claim to be provable, the runner fails fast with a message such as “Proving ≥ 95% at 95% confidence needs at least 73 runs with zero failures”. (With zero failures the Wilson lower bound is n / (n + z²), so 95% at z = 1.96 needs 73 runs. The earlier figure of 59 came from the exact one-sided binomial bound, which the assertion does not use.)
 - **Baseline comparison:** a metric counts as regressed only if the whole confidence interval is worse than the baseline value minus tolerance. Noise inside the interval is not a failure.
 - **Confidence level:** 95% by default, configurable per assertion. Higher confidence means fewer false failures but needs more runs.
 
 ### Guidance for users
 
-- Start with N = 100 for quality tests. It runs fast for typical problems and gives a success-rate bound within about ±4 percentage points.
+- Start with N = 100 for quality tests. It runs fast for typical problems and gives a success-rate bound within about ±4 percentage points. Proving a 95% success rate needs at least 73 runs.
 - Prefer iterations or evaluations over time for anything asserted.
 - Put expensive trials behind a test category (for example `[Trait("Category", "Quality")]`) so they can run on a separate CI job.
 
@@ -218,6 +222,8 @@ The core package works in any test framework because assertions just throw. Adap
 
 Packages: `Mountaineer.Testing.Xunit` and `Mountaineer.Testing.NUnit`. MSTest is left out unless asked for.
 
+Not built yet (see Implementation decisions). Planned shape:
+
 ```csharp
 [Trial(Runs = 100, Seed = 1)]
 public async Task SteepestAscent_FindsNearOptimalRoute(TrialBuilder trial)
@@ -231,12 +237,32 @@ Explicitly not included: custom test runners, IDE plugins, and parallel scheduli
 
 ## Open questions
 
-- [ ] What do Mountaineer’s core interfaces look like? The API sketches above use placeholder names and need aligning once the core API is settled.
-- [ ] Should the runner support minimising and maximising, or assume one and let users negate scores?
-- [ ] How is “success” defined when the optimum is unknown: a target score only, or also “no worse than the baseline’s best”?
-- [ ] Should baselines store every run’s score (larger files, stronger comparisons) or only summary metrics?
-- [ ] Is a 95% default confidence right, or should CI use 99% to cut false failures further?
-- [ ] Should a time-based assertion ever be allowed in CI, perhaps only as a warning?
-- [ ] Ship the baseline update command as a `dotnet` tool, or rely on the environment variable only?
-- [ ] Which target frameworks: .NET 8 LTS and .NET 10 only, or also .NET Standard 2.0?
-- [ ] Does the core package take a dependency on a fluent assertion library, or ship its own minimal `Should()` chain? (Own chain avoids licensing and version conflicts.)
+Resolved with a default during implementation (December 2026). Each can be revisited through an OpenSpec change.
+
+- [x] What do Mountaineer’s core interfaces look like? **Aligned:** a trial wraps `Func<TrialContext, SearchResult>`; `RunRecord` maps directly from `SearchResult`.
+- [x] Should the runner support minimising and maximising? **Both**, through `.Objective(...)` using the core `Objective` enum (default minimise). It must match the algorithm's options.
+- [x] How is “success” defined when the optimum is unknown? **A target score (`.TargetScore(x)`) or any custom predicate (`.SuccessWhen(...)`).** “No worse than the baseline’s best” is left out; track the score in a baseline instead.
+- [x] Should baselines store every run’s score? **Summary metrics only.** Comparisons use a bootstrap interval from the current run records against the baseline value, which needs no stored runs.
+- [x] Is a 95% default confidence right? **95% by default,** configurable per assertion and per baseline (`b.Confidence(0.99)`).
+- [x] Should a time-based assertion ever be allowed in CI? **Only when asked for explicitly** (`ConvergeWithinTime`). Time-based baseline metrics are skipped when the OS or runtime differs.
+- [x] Ship the baseline update command as a `dotnet` tool? **Environment variable only** for now (`MOUNTAINEER_UPDATE_BASELINES`).
+- [x] Which target frameworks? **.NET 8 and .NET 10**, the same as the core, which does not target .NET Standard 2.0.
+- [x] Fluent assertion library or own chain? **Own minimal `Should()` chain;** no dependencies beyond the core package.
+
+## Implementation decisions
+
+| Area | Decision |
+| --- | --- |
+| Trial input | `Trial.Of(ctx => …)` takes a function that builds its own problem and state and runs one search with `ctx.Seed` and `ctx.Stop`. There is no `.On(problem)`: the function owns the problem, so runs share nothing. |
+| Success and convergence | `.TargetScore(x)` marks a run successful when its best score is at least as good as `x` (with a relative epsilon, default 1e-9) and adds `x` to the stop rule, so iterations to converge are the iterations to reach it. Runs that never succeed count as never converging (infinite), so a p90 that reaches failed runs is reported as ∞ rather than flattering. Without a success criterion, “converge” means the run's own end. |
+| Percentiles | Linear interpolation (type 7). Score percentiles are in ascending score order whatever the objective. |
+| Sample-size check | Computed from the same Wilson bound the assertion uses, so a trial that passes the check can always pass with zero failures. 95% at 95% confidence needs 73 runs (the spec scenario said “about 59”; corrected). |
+| Bootstrap | 1,000 resamples from a fixed seed, percentile interval. Assertions use the far end of the interval: `atMost` checks the upper bound, `atLeast` the lower. |
+| Baseline comparison | Regressed when the whole interval is worse than baseline minus tolerance; improved when the whole interval is better than the baseline value; otherwise passed. Improvements print a note and appear in `TrialAssertions.BaselineReports`. |
+| Missing baseline | Always written to the baselines folder (and to `MOUNTAINEER_ARTIFACT_DIR` if set), then the test fails. An existing baseline is only rewritten when `MOUNTAINEER_UPDATE_BASELINES` matches it, so CI never changes committed baselines. |
+| Metric names and defaults | Names come from the selector's property path (`m => m.Evaluations.P90` → `evaluationsP90`). Direction defaults to higher-is-better for success rate, the trial objective for scores, lower-is-better otherwise. With no `Track` calls, success rate, median score and median evaluations are tracked. |
+| Config hash | SHA-256 of runs, seed source, stop rule and objective, canonical JSON. |
+| Environment | `runtime` is `.NET <major>.<minor>`; `os` is a portable `linux-x64` style identifier, so distro-specific runtime identifiers still match. |
+| Baseline folder | `baselines/` next to the test project (found by walking up from the test assembly to the project file). Override with `b.InFolder(...)`, `Baselines.Folder` or `MOUNTAINEER_BASELINE_DIR`. |
+| Adapters | `Mountaineer.Testing.Xunit` and `.NUnit` are optional (MAY) and not built in this change. The core package covers parts 1 and 2 on its own; adapters can follow as a separate OpenSpec change. |
+| Dogfooding | `tests/Mountaineer.QualityTests` uses this package to guard the core algorithms, with committed baselines and a separate `quality` CI job. |
