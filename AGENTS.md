@@ -71,10 +71,43 @@ Check performance-sensitive changes with the benchmarks and quote before and aft
   // SPDX-License-Identifier: LGPL-3.0-only
   ```
 
-- Public APIs need XML doc comments.
+- Public APIs need XML doc comments (see [Comments](#comments)).
 - British spelling in identifiers and docs, matching the existing API (`Neighbour`, `Randomise`, `optimiser`).
 - Nullable reference types are on and implicit usings are off; add `using` directives explicitly.
 - Tests that use randomness use fixed seeds. Statistical assertions go through `Mountaineer.Testing`, not hand-rolled thresholds.
+
+## Comments
+
+All code must follow these rules. Reviewers treat a breach as an `issue`, the same as a style or design rule. They are based on BSD [style(9)](https://man.freebsd.org/cgi/man.cgi?query=style&sektion=9), adapted to C#.
+
+**What to comment**
+
+- **Explain why, not what.** Say what the code cannot: intent, invariants, the reason for an odd choice, and what breaks if someone "simplifies" it. Do not restate the code.
+- **Leave it out when the code speaks for itself.** Prefer a clear name or a small method over a comment. Delete comments that repeat the code or have gone stale.
+- **Flag subtle code honestly.** If a line is tricky (`Unsafe` casts, JIT-dependent tricks, numerical edge cases, allocation traps), say so, say why it is needed, and point to the test that guards it.
+- **Every public API has a contract.** `///` XML docs on every public type and member: what it does, its parameters, return value, exceptions, and any ownership, allocation or threading rules.
+- **Write real sentences.** Start with a capital letter, end with a full stop, and fill multi-line comments as paragraphs. Use British spelling.
+
+**How comments look**
+
+```csharp
+// Most single-line comments look like this.
+
+/*
+ * VERY important single-line comments look like this.
+ */
+
+/*
+ * Multi-line comments look like this. Make them real sentences. Fill
+ * them so they look like real paragraphs.
+ */
+```
+
+- A comment goes on its own line above the code it describes, indented to match. Use a trailing comment only for a short note on one line or field.
+- Use `//` for a single line. Use the block form above for anything longer, and for a single line that a reader must not miss.
+- Keep lines under about 100 characters.
+- Do not commit commented-out code, banner or divider comments, or change logs and author names in comments; git keeps the history.
+- Write `TODO` only with a linked issue: `// TODO(#12): Support delta evaluation.`
 
 ## Licence and dependencies
 
