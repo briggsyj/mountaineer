@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <RootNamespace>Mountaineer.Testing</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1573;CS1712</NoWarn>
+    <IsPackable>true</IsPackable>
+    <Description>Statistical trials, confidence-bound quality assertions and regression baselines for Mountaineer optimisers. Works with any test framework.</Description>
+    <PackageTags>optimisation;testing;statistics;baselines;hill-climbing;simulated-annealing</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Mountaineer/Mountaineer.csproj" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="Mountaineer.Testing.Tests" />
+  </ItemGroup>
+
+</Project>

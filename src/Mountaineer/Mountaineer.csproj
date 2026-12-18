@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <RootNamespace>Mountaineer</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Overloads use <inheritdoc> plus extra <param> tags; the inherited tags satisfy the rest. -->
+    <NoWarn>$(NoWarn);CS1573;CS1712</NoWarn>
+    <IsPackable>true</IsPackable>
+    <Description>Hill climbing and simulated annealing for .NET, built on struct-based, zero-allocation abstractions.</Description>
+    <PackageTags>optimisation;optimization;hill-climbing;simulated-annealing;metaheuristics;local-search</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="Mountaineer.Tests" />
+  </ItemGroup>
+
+</Project>

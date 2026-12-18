@@ -4,7 +4,7 @@
 
 Many problems, such as Rastrigin, carry no data of their own: everything lives in the state. Defining them as instances adds a `ref TProblem` parameter to every call for no benefit. C# static abstract interface members let a problem be a type instead, so there is nothing to construct and the JIT can call every member directly.
 
-**Status:** deferred, planned for after v1. This change stays open until it is scheduled.
+**Status:** implemented with v0.1.0 (brought forward from after v1 at John's request to implement all specs).
 
 ## What Changes
 
