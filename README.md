@@ -2,15 +2,24 @@
 
 A hill-climbing optimisation library for .NET.
 
-> **Status:** early design. There is no code or NuGet package yet. The specs in [`docs/specs`](docs/specs) describe what is planned.
+> **Status:** early design. There is no code or NuGet package yet. The specs in [`openspec/`](openspec) describe what is planned.
 
 ## Packages (planned)
 
 | Package | Purpose |
 | --- | --- |
-| `Mountaineer` | Hill climbing and simulated annealing, built on struct-based, zero-allocation abstractions. See the [spec](docs/specs/mountaineer-core.md). |
-| `Mountaineer.Testing` | Statistical test runner, quality assertions and regression baselines for stochastic optimisers. See the [spec](docs/specs/mountaineer-testing.md). |
+| `Mountaineer` | Hill climbing and simulated annealing, built on struct-based, zero-allocation abstractions. See the [spec](openspec/specs/core/spec.md). |
+| `Mountaineer.Testing` | Statistical test runner, quality assertions and regression baselines for stochastic optimisers. See the [spec](openspec/specs/testing/spec.md). |
 | `Mountaineer.Testing.Xunit` / `.NUnit` | Optional thin adapters for xUnit and NUnit. |
+
+## Specs
+
+Specs are managed with [OpenSpec](https://github.com/Fission-AI/OpenSpec):
+
+| Path | Contents |
+| --- | --- |
+| [`openspec/specs/`](openspec/specs) | Agreed behaviour, one folder per capability. Each has a `spec.md` (requirements and scenarios) and a `design.md` (API sketches and open questions). |
+| [`openspec/changes/`](openspec/changes) | Proposed changes not yet agreed, such as the deferred [static problem API](openspec/changes/add-static-problem-api/proposal.md). |
 
 ## Why Mountaineer.Testing?
 

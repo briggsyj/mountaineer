@@ -1,6 +1,8 @@
-# Mountaineer core spec
+# Mountaineer core design
 
 _Draft, 18 December 2026._
+
+The normative requirements are in [spec.md](spec.md). This document holds the design detail behind them: contracts, API sketches, layout and open questions.
 
 ## Overview
 
@@ -12,8 +14,8 @@ Mountaineer is a NuGet package for hill climbing and simulated annealing in .NET
 
 **Related specs:**
 
-- [Mountaineer.Testing](mountaineer-testing.md): statistical runner, assertions and regression baselines.
-- [Static abstract problem API](mountaineer-static-problem-api.md): a later, instance-free way to define problems. Deferred, not part of v1.
+- [Mountaineer.Testing](../testing/design.md): statistical runner, assertions and regression baselines.
+- [Static abstract problem API](../../changes/add-static-problem-api/design.md): a later, instance-free way to define problems. Deferred, not part of v1; tracked as the OpenSpec change `add-static-problem-api`.
 
 **Glossary**
 

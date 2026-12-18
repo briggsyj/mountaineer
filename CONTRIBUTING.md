@@ -1,6 +1,6 @@
 # Contributing to Mountaineer
 
-Thanks for your interest in Mountaineer. The project is at the design stage, so the most useful contributions right now are feedback on the specs in [`docs/specs`](docs/specs) and answers to their open questions.
+Thanks for your interest in Mountaineer. The project is at the design stage, so the most useful contributions right now are feedback on the specs in [`openspec/`](openspec) and answers to their open questions.
 
 ## Ways to contribute
 
@@ -9,13 +9,24 @@ Thanks for your interest in Mountaineer. The project is at the design stage, so 
 - **Suggest a feature:** use the feature request template, and say which problem it solves.
 - **Send a pull request:** for anything beyond a small fix, open an issue first so we can agree on the approach.
 
+## Specs
+
+Specs live in [`openspec/`](openspec) and are managed with [OpenSpec](https://github.com/Fission-AI/OpenSpec). Agreed behaviour is in `openspec/specs/<capability>/spec.md`, with design detail and open questions alongside in `design.md`. Proposed changes are in `openspec/changes/<change>/`.
+
+To propose a change to behaviour:
+
+1. Install the CLI: `npm install -g @fission-ai/openspec@latest` (Node.js 22.20 or later).
+2. Create a change with `openspec new change <name>`, or the `/openspec-propose` skill if you use Claude Code. Write its proposal, spec delta, design and tasks.
+3. Run `openspec validate --all --strict` and open a pull request.
+4. Once the change is implemented and merged, archive it with `openspec archive <name>` so `openspec/specs` stays the source of truth.
+
 ## Pull requests
 
 1. Fork the repo and create a branch from `main`.
 2. Keep each pull request focused on one change.
 3. Add or update tests for any behaviour change.
 4. Run `dotnet build` and `dotnet test` locally before pushing (once the solution exists).
-5. Update docs and specs if your change affects them.
+5. Update docs and specs if your change affects them, and run `openspec validate --all --strict`.
 6. Fill in the pull request template.
 
 ## Coding style
