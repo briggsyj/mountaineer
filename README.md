@@ -22,4 +22,8 @@ Contributions, ideas and feedback on the specs are welcome. Please read [CONTRIB
 
 ## License
 
-[MIT](LICENSE)
+Copyright (C) 2026 Mountaineer contributors.
+
+Mountaineer is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License, version 2](LICENSE), as published by the Free Software Foundation (SPDX: `GPL-2.0-only`).
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the [LICENSE](LICENSE) file for details.
