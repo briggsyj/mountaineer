@@ -37,6 +37,10 @@ Review comments use [Conventional Comments](https://conventionalcomments.org/) (
 - Public APIs need XML doc comments.
 - Tests that depend on randomness must use fixed seeds.
 
+## Releasing
+
+Releases are cut by CI. To release, change `<Version>` in [`Directory.Build.props`](Directory.Build.props) and add notes as `docs/releases/v<version>.md` in the same pull request. Once CI passes on `main`, the Release workflow tags `v<version>`, packs both packages and creates a GitHub release with them attached. Versions below 1.0 and versions with a suffix are marked as pre-releases. Nothing is published to NuGet yet.
+
 ## Code of Conduct
 
 This project follows the [Code of Conduct](CODE_OF_CONDUCT.md). By taking part you agree to uphold it.
