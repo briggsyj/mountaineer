@@ -105,7 +105,13 @@ public class RunnerTests
         var a = Run(order1, reverse: false, parallelism: 8);
         var b = Run(order2, reverse: true, parallelism: 3);
 
-        Assert.NotEqual(order1.ToArray(), order2.ToArray());
+        // Sleep-based ordering is only a nudge (timer resolution differs by OS), so completion order
+        // is forced deterministically too: build a result from the records in reverse order.
+        var reversed = TrialResult.FromRecords(a.Records.Reverse(), a.Settings);
+        Assert.Equal(a.Records.Select(r => r.Seed), reversed.Records.Select(r => r.Seed));
+        Assert.Equal(a.MedianScore, reversed.MedianScore);
+        Assert.Equal(a.Evaluations.P90, reversed.Evaluations.P90);
+
         Assert.Equal(a.Records.Select(r => r.Seed), b.Records.Select(r => r.Seed));
         Assert.Equal(a.SuccessRate, b.SuccessRate);
         Assert.Equal(a.MedianScore, b.MedianScore);
