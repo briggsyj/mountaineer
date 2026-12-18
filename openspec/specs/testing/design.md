@@ -1,6 +1,8 @@
-# Mountaineer.Testing spec
+# Mountaineer.Testing design
 
 _Draft, 18 December 2026._
+
+The normative requirements are in [spec.md](spec.md). This document holds the design detail behind them: API sketches, file format, CI workflow and open questions.
 
 ## Overview
 
