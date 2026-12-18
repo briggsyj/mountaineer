@@ -7,7 +7,7 @@ using Xunit;
 namespace Mountaineer.Tests;
 
 /// <summary>Spec: zero allocation per iteration, no indirection on the hot path, minimal copying.</summary>
-[Collection("Allocation")] // run alone so other tests' allocations on shared threads can't interfere
+[Collection("Allocation")] // GC.GetAllocatedBytesForCurrentThread is per thread, so parallel tests elsewhere cannot skew it
 public class AllocationAndCopyTests
 {
     private const long Million = 1_000_000;

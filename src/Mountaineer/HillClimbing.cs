@@ -15,7 +15,7 @@ namespace Mountaineer;
 /// </para>
 /// <para>Each method has three overloads: seeded from the options, with an observer, and with a caller-supplied <see cref="Rng"/>.</para>
 /// </remarks>
-public static class HillClimbing
+public static partial class HillClimbing
 {
     private const int DefaultBatchSize = 1_000;
     private const int DefaultStochasticSamples = 8;

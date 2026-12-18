@@ -15,7 +15,7 @@ Mountaineer is a NuGet package for hill climbing and simulated annealing in .NET
 **Related specs:**
 
 - [Mountaineer.Testing](../testing/design.md): statistical runner, assertions and regression baselines.
-- [Static abstract problem API](../../changes/add-static-problem-api/design.md): a later, instance-free way to define problems. Deferred, not part of v1; tracked as the OpenSpec change `add-static-problem-api`.
+- [Static abstract problem API](../static-problem-api/design.md): an optional, instance-free way to define data-free problems. Implemented through the archived OpenSpec change `add-static-problem-api`.
 
 **Glossary**
 

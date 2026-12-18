@@ -30,6 +30,12 @@ for (var i = 0; i < RastriginState.Dimensions; i++)
 
 Console.WriteLine();
 
+// The same problem as a type (static abstract members): nothing to construct or pass by ref.
+// Fine here because Rastrigin carries no data; problems with data should use the instance API.
+var staticBest = RastriginState.Random(seed: 7);
+var staticResult = SimulatedAnnealing.Run<StaticRastrigin, RastriginState, GeometricCooling>(ref staticBest, options);
+Console.WriteLine($"Static API, same seed: best {staticResult.BestScore:F6} (identical: {staticResult.BestScore == result.BestScore})");
+
 /// <summary>Eight coordinates stored inline in the struct.</summary>
 [InlineArray(RastriginState.Dimensions)]
 public struct Vector8
@@ -85,6 +91,19 @@ public readonly struct Rastrigin : IProblem<RastriginState>
     }
 
     public void Copy(in RastriginState source, ref RastriginState destination) => destination = source;
+}
+
+/// <summary>Rastrigin as a static problem, forwarding to the instance definition.</summary>
+public struct StaticRastrigin : IStaticProblem<RastriginState>
+{
+    private static readonly Rastrigin Instance = new(step: 0.5);
+
+    public static double Evaluate(in RastriginState state) => Instance.Evaluate(in state);
+
+    public static void Neighbour(in RastriginState current, ref RastriginState candidate, ref Rng rng) =>
+        Instance.Neighbour(in current, ref candidate, ref rng);
+
+    public static void Copy(in RastriginState source, ref RastriginState destination) => destination = source;
 }
 
 /// <summary>Prints every 2,000th batch.</summary>

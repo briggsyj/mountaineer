@@ -1,11 +1,11 @@
 # Contributing to Mountaineer
 
-Thanks for your interest in Mountaineer. The project is at the design stage, so the most useful contributions right now are feedback on the specs in [`openspec/`](openspec) and answers to their open questions.
+Thanks for your interest in Mountaineer. The specs in [`openspec/`](openspec) are the source of truth, and v0.1.0 implements them. Feedback on the specs, bug reports and pull requests are all welcome.
 
 ## Ways to contribute
 
 - **Discuss a spec:** open an issue that names the spec and section.
-- **Report a bug:** use the bug report template once there is code to report on.
+- **Report a bug:** use the bug report template.
 - **Suggest a feature:** use the feature request template, and say which problem it solves.
 - **Send a pull request:** for anything beyond a small fix, open an issue first so we can agree on the approach.
 
@@ -25,7 +25,7 @@ To propose a change to behaviour:
 1. Fork the repo and create a branch from `main`.
 2. Keep each pull request focused on one change.
 3. Add or update tests for any behaviour change.
-4. Run `dotnet build` and `dotnet test` locally before pushing (once the solution exists).
+4. Run `dotnet build` and `dotnet test` locally before pushing. If you change algorithm behaviour, also run `dotnet test tests/Mountaineer.QualityTests` and commit any intended baseline changes.
 5. Update docs and specs if your change affects them, and run `openspec validate --all --strict`.
 6. Fill in the pull request template.
 

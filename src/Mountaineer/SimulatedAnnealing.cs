@@ -13,7 +13,7 @@ namespace Mountaineer;
 /// <c>exp(−Δ / T)</c>, where <c>T</c> is the current temperature. The temperature is updated once per
 /// batch through <see cref="ICoolingSchedule.Next"/>, with the batch's acceptance rate.
 /// </remarks>
-public static class SimulatedAnnealing
+public static partial class SimulatedAnnealing
 {
     private const int DefaultBatchSize = 100;
 
