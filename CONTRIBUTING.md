@@ -30,4 +30,4 @@ This project follows the [Code of Conduct](CODE_OF_CONDUCT.md). By taking part y
 
 ## License
 
-By contributing, you agree that your contributions are licensed under the project's licence, the [GNU General Public License, version 2](LICENSE) (`GPL-2.0-only`).
+By contributing, you agree that your contributions are licensed under the project's licence, the [GNU Lesser General Public License, version 3](LICENSE) (`LGPL-3.0-only`).
