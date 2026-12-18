@@ -8,7 +8,7 @@ A hill-climbing optimisation library for .NET.
 
 | Package | Purpose |
 | --- | --- |
-| `Mountaineer` | Core hill-climbing algorithms and abstractions. |
+| `Mountaineer` | Hill climbing and simulated annealing, built on struct-based, zero-allocation abstractions. See the [spec](docs/specs/mountaineer-core.md). |
 | `Mountaineer.Testing` | Statistical test runner, quality assertions and regression baselines for stochastic optimisers. See the [spec](docs/specs/mountaineer-testing.md). |
 | `Mountaineer.Testing.Xunit` / `.NUnit` | Optional thin adapters for xUnit and NUnit. |
 
