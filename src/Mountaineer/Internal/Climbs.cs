@@ -83,6 +83,12 @@ internal static class Climbs
             var chosenKey = 0.0;
             for (var i = 0; i < samples; i++)
             {
+                if (ctx.ClockExpired(out reason, out local))
+                {
+                    // Abandon the partial sample: the current state is still the climb's best.
+                    goto Stopped;
+                }
+
                 problem.Neighbour(in current, ref candidate, ref rng);
                 var key = ctx.Sign * problem.Evaluate(in candidate);
                 ctx.Evaluations++;
@@ -117,6 +123,7 @@ internal static class Climbs
             ctx.EndIteration<TState, TObserver>(accepted, currentKey, ref observer);
         }
 
+    Stopped:
         MoveInto(ref current, ref a);
         return reason;
     }
@@ -145,6 +152,12 @@ internal static class Climbs
             var bestKey = double.PositiveInfinity;
             for (var i = 0; i < count; i++)
             {
+                if (ctx.ClockExpired(out reason, out local))
+                {
+                    // Abandon the partial scan: the current state is still the climb's best.
+                    goto Stopped;
+                }
+
                 problem.Neighbour(in current, i, ref candidate);
                 var key = ctx.Sign * problem.Evaluate(in candidate);
                 ctx.Evaluations++;
@@ -178,6 +191,7 @@ internal static class Climbs
             ctx.EndIteration<TState, TObserver>(true, currentKey, ref observer);
         }
 
+    Stopped:
         MoveInto(ref current, ref a);
         return reason;
     }

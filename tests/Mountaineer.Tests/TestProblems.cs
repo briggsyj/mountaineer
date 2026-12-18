@@ -271,3 +271,33 @@ public struct RecordingCooling : ICoolingSchedule
         return temperature;
     }
 }
+
+/// <summary>
+/// A problem whose every iteration is expensive: a million neighbours, each costing real work to score.
+/// It exposes clock checks that count iterations rather than evaluations, since one steepest-ascent
+/// iteration here takes far longer than any sensible time limit.
+/// </summary>
+public struct WideNeighbourhood : IEnumerableNeighbourhood<long>
+{
+    public const int Width = 1_000_000;
+
+    public readonly double Evaluate(in long state)
+    {
+        // The loop only makes evaluation costly; the score is the state itself, so lower is always reachable.
+        var work = 0.0;
+        for (var i = 1; i <= 64; i++)
+        {
+            work += Math.Sqrt(i + (state & 0xFF));
+        }
+
+        return state + (work * 0.0);
+    }
+
+    public readonly void Neighbour(in long current, ref long candidate, ref Rng rng) => candidate = current - rng.NextInt(2);
+
+    public readonly void Copy(in long source, ref long destination) => destination = source;
+
+    public readonly int NeighbourCount(in long current) => Width;
+
+    public readonly void Neighbour(in long current, int index, ref long candidate) => candidate = current - (index == Width - 1 ? 1 : 0);
+}

@@ -12,8 +12,8 @@ namespace Mountaineer.Testing.Tests;
 internal static class Fake
 {
     /// <summary>A run whose score is a pure function of its seed.</summary>
-    public static Func<TrialContext, SearchResult> Scores(Func<ulong, double> score, Func<ulong, long>? evaluations = null) =>
-        ctx => new SearchResult(score(ctx.Seed), 100, evaluations?.Invoke(ctx.Seed) ?? 1_000, TimeSpan.Zero, StopReason.MaxIterations, 0);
+    public static Func<TrialContext, SearchResult> Scores(Func<ulong, double> score, Func<ulong, long>? evaluations = null, Objective objective = Objective.Minimise) =>
+        ctx => new SearchResult(score(ctx.Seed), 100, evaluations?.Invoke(ctx.Seed) ?? 1_000, TimeSpan.Zero, StopReason.MaxIterations, 0, objective);
 
     /// <summary>Runs 1..100 where exactly the seeds in <paramref name="failing"/> miss target 0.</summary>
     public static TrialBuilder WithFailures(int runs, ISet<ulong> failing) =>
