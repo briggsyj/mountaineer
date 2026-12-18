@@ -29,6 +29,8 @@ To propose a change to behaviour:
 5. Update docs and specs if your change affects them, and run `openspec validate --all --strict`.
 6. Fill in the pull request template.
 
+Review comments use [Conventional Comments](https://conventionalcomments.org/) (`issue:`, `suggestion:`, `nitpick (non-blocking):` and so on). AI coding agents should also read [AGENTS.md](AGENTS.md).
+
 ## Coding style
 
 - Follow the settings in [`.editorconfig`](.editorconfig).
