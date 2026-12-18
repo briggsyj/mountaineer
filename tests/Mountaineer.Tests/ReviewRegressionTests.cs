@@ -10,8 +10,9 @@ namespace Mountaineer.Tests;
 /// <summary>Regression tests for issues raised in the first review of the core library.</summary>
 public class ReviewRegressionTests
 {
-    // A generous bound: CI machines are slow and noisy, but a full scan of HugeNeighbourhood takes seconds.
-    private static readonly TimeSpan Overshoot = TimeSpan.FromMilliseconds(750);
+    // Time-limit tests assert on evaluations, not wall-clock overshoot: loaded CI runners can stall a
+    // thread for a second, but a run that checks the clock mid-scan always stops long before one full
+    // scan of HugeNeighbourhood (100 million evaluations, several seconds of work).
 
     [Fact]
     public void Time_limit_interrupts_a_wide_steepest_ascent_scan()
@@ -22,7 +23,7 @@ public class ReviewRegressionTests
         var result = HillClimbing.SteepestAscent(ref problem, ref state, new ClimbOptions { Stop = Stop.After(time: limit) });
 
         Assert.Equal(StopReason.TimeLimit, result.StopReason);
-        Assert.True(result.Elapsed < limit + Overshoot, $"Elapsed {result.Elapsed.TotalMilliseconds} ms");
+        Assert.True(result.Evaluations < HugeNeighbourhood.Width, $"{result.Evaluations} evaluations: the first scan was not interrupted");
         Assert.Equal(1L, state); // the partial scan found nothing better, so the start state stands
     }
 
@@ -53,7 +54,7 @@ public class ReviewRegressionTests
         var result = HillClimbing.RandomRestartSteepestAscent(ref problem, ref state, new RestartOptions { Restarts = 5, Stop = Stop.After(time: limit) });
 
         Assert.Equal(StopReason.TimeLimit, result.StopReason);
-        Assert.True(result.Elapsed < limit + Overshoot, $"Elapsed {result.Elapsed.TotalMilliseconds} ms");
+        Assert.True(result.Evaluations < HugeNeighbourhood.Width, $"{result.Evaluations} evaluations: the first scan was not interrupted");
     }
 
     [Fact]

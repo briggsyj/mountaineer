@@ -278,6 +278,8 @@ public struct RecordingCooling : ICoolingSchedule
 /// </summary>
 public struct HugeNeighbourhood : IEnumerableNeighbourhood<long>, IRandomisable<long>
 {
+    public const int Width = 100_000_000;
+
     public readonly double Evaluate(in long state)
     {
         // A little work per evaluation so a full scan takes seconds, not milliseconds.
@@ -294,7 +296,7 @@ public struct HugeNeighbourhood : IEnumerableNeighbourhood<long>, IRandomisable<
 
     public readonly void Copy(in long source, ref long destination) => destination = source;
 
-    public readonly int NeighbourCount(in long current) => 100_000_000;
+    public readonly int NeighbourCount(in long current) => Width;
 
     public readonly void Neighbour(in long current, int index, ref long candidate) => candidate = current + index;
 
