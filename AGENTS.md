@@ -104,7 +104,7 @@ All code must follow these rules. Reviewers treat a breach as an `issue`, the sa
 ```
 
 - A comment goes on its own line above the code it describes, indented to match. Use a trailing comment only for a short note on one line or field.
-- Use `//` for a single line. Use the block form above for anything longer, and for a single line that a reader must not miss.
+- Use `//` for a single line. Use the block form above for anything longer, and for a single line that a reader must not miss. The two-line licence header is the one exception and stays as `//`.
 - Keep lines under about 100 characters.
 - Do not commit commented-out code, banner or divider comments, or change logs and author names in comments; git keeps the history.
 - Write `TODO` only with a linked issue: `// TODO(#12): Support delta evaluation.`
