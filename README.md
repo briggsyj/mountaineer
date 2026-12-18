@@ -2,15 +2,93 @@
 
 A hill-climbing optimisation library for .NET.
 
-> **Status:** early design. There is no code or NuGet package yet. The specs in [`openspec/`](openspec) describe what is planned.
+> **Status:** v0.1.0, built from the specs in [`openspec/`](openspec). Not yet published to NuGet.
 
-## Packages (planned)
+Mountaineer is hill climbing and simulated annealing for .NET, built so a search never boxes and allocates nothing per iteration. Problems, states, cooling schedules and observers are all `struct`s, supplied through generic type parameters, so the JIT specialises and inlines each combination.
+
+## Packages
 
 | Package | Purpose |
 | --- | --- |
-| `Mountaineer` | Hill climbing and simulated annealing, built on struct-based, zero-allocation abstractions. See the [spec](openspec/specs/core/spec.md). |
-| `Mountaineer.Testing` | Statistical test runner, quality assertions and regression baselines for stochastic optimisers. See the [spec](openspec/specs/testing/spec.md). |
-| `Mountaineer.Testing.Xunit` / `.NUnit` | Optional thin adapters for xUnit and NUnit. |
+| `Mountaineer` | First-improvement, stochastic, steepest-ascent and random-restart hill climbing, and simulated annealing with linear, geometric, logarithmic and adaptive cooling. See the [spec](openspec/specs/core/spec.md). |
+| `Mountaineer.Testing` | Statistical test runner, confidence-bound quality assertions and regression baselines for stochastic optimisers. See the [spec](openspec/specs/testing/spec.md). |
+
+Both target .NET 8 and .NET 10. Optional xUnit and NUnit adapters for `Mountaineer.Testing` are specified but not built yet.
+
+## Quick start
+
+Define a problem as a struct, then run an algorithm on it. The problem and state are passed by `ref`: the problem's data is never copied, and the best state comes back in the state variable.
+
+```csharp
+using Mountaineer;
+
+public struct Distance : IProblem<int>
+{
+    public double Evaluate(in int x) => Math.Abs(x - 137);
+    public void Neighbour(in int current, ref int candidate, ref Rng rng) => candidate = current + rng.NextInt(-3, 4);
+    public void Copy(in int source, ref int destination) => destination = source;
+}
+
+var problem = new Distance();
+var best = 0;
+
+var options = AnnealingOptions.Create(new GeometricCooling(initial: 10.0, alpha: 0.99)) with
+{
+    Seed = 42,
+    Stop = Stop.After(iterations: 100_000, targetScore: 0),
+};
+
+SearchResult result = SimulatedAnnealing.Run(ref problem, ref best, options);
+// best == 137, result.StopReason == StopReason.TargetScore
+```
+
+Hill climbing works the same way: `HillClimbing.FirstImprovement`, `Stochastic`, `SteepestAscent` (needs `IEnumerableNeighbourhood<TState>`), `RandomRestart` (needs `IRandomisable<TState>`) and `RandomRestartSteepestAscent`. A missing capability is a compile error, not a runtime exception.
+
+States that own a buffer (such as a tour) allocate it once: `Copy` creates the buffer when the destination has none, which happens only at start-up. See [`samples/`](samples) for Rastrigin (inline-array state) and the travelling salesman (buffer state).
+
+### Static problems
+
+A problem with no data of its own can be a type instead of an instance, using static abstract members (`IStaticProblem<TState>` and its enumerable and randomisable variants):
+
+```csharp
+SimulatedAnnealing.Run<Rastrigin, RastriginState, GeometricCooling>(ref best, options);
+```
+
+Use this only for data-free problems. A problem that holds data, such as a distance matrix, should use the instance API: data in static fields is shared by every run in the process, so concurrent runs with different data are unsafe.
+
+### Testing an optimiser
+
+```csharp
+using Mountaineer.Testing;
+
+var result = await Trial
+    .Of(ctx =>
+    {
+        var problem = new Distance();
+        var state = 0;
+        return SimulatedAnnealing.Run(ref problem, ref state, options with { Seed = ctx.Seed, Stop = ctx.Stop });
+    })
+    .Runs(100)
+    .StopAfter(iterations: 20_000)
+    .TargetScore(0)
+    .RunAsync();
+
+result.Should()
+    .HaveSuccessRate(atLeast: 0.95)          // asserted on the Wilson lower bound
+    .ConvergeWithin(iterations: 5_000)       // p90, seeded bootstrap interval
+    .MatchBaseline("distance-annealing");    // committed JSON baseline in baselines/
+```
+
+Rewrite baselines deliberately with `MOUNTAINEER_UPDATE_BASELINES=1` (or a pattern such as `route-*`). CI never rewrites them; it writes a Markdown summary to `GITHUB_STEP_SUMMARY` and proposed baselines to `MOUNTAINEER_ARTIFACT_DIR`.
+
+## Building
+
+```bash
+dotnet build
+dotnet test --filter "Category!=Quality"                    # unit tests, net8.0 and net10.0
+dotnet test tests/Mountaineer.QualityTests                   # quality and baseline tests
+dotnet run -c Release --project benchmarks/Mountaineer.Benchmarks -- --filter '*'
+```
 
 ## Specs
 
@@ -19,7 +97,7 @@ Specs are managed with [OpenSpec](https://github.com/Fission-AI/OpenSpec):
 | Path | Contents |
 | --- | --- |
 | [`openspec/specs/`](openspec/specs) | Agreed behaviour, one folder per capability. Each has a `spec.md` (requirements and scenarios) and a `design.md` (API sketches and open questions). |
-| [`openspec/changes/`](openspec/changes) | Proposed changes not yet agreed, such as the deferred [static problem API](openspec/changes/add-static-problem-api/proposal.md). |
+| [`openspec/changes/`](openspec/changes) | Proposed changes not yet agreed. Implemented changes are archived in `openspec/changes/archive/`. |
 
 ## Why Mountaineer.Testing?
 

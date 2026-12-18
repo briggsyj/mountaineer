@@ -1,6 +1,6 @@
 # Static abstract problem API design
 
-_Draft, 18 December 2026. Deferred: not part of v1._
+_18 December 2026. Implemented in v0.1.0._
 
 Why this change exists is in [proposal.md](proposal.md) and the requirements it adds are in [specs/static-problem-api/spec.md](specs/static-problem-api/spec.md). This document holds the contracts, API sketch, trade-offs and open questions.
 
@@ -8,7 +8,7 @@ Why this change exists is in [proposal.md](proposal.md) and the requirements it 
 
 An optional second way to define a problem in [Mountaineer core](../../specs/core/design.md), using C# static abstract interface members. The problem is a type, not an instance, so there is nothing to construct or pass around, and the JIT can call every member directly.
 
-**Status:** spec only, planned for after v1. The instance-based `IProblem<TState>` stays the primary API.
+**Status:** implemented (`src/Mountaineer/StaticProblems.cs` and `src/Mountaineer/Static/`). John asked for all specs to be implemented, so this change was brought forward from “after v1”. The instance-based `IProblem<TState>` stays the primary API.
 
 ## Why
 
@@ -59,5 +59,12 @@ Internally, a zero-size adapter struct implements `IProblem<TState>` by forwardi
 
 ## Open questions
 
-- [ ] Is the adapter approach fast enough, or do algorithms need dedicated static overloads?
-- [ ] Is this worth shipping at all if most real problems carry data?
+Resolved during implementation (December 2026):
+
+- [x] Is the adapter approach fast enough, or do algorithms need dedicated static overloads? **The adapter is enough.** `benchmarks/Mountaineer.Benchmarks` (`StaticApiBenchmark`, .NET 10) measured simulated annealing on 8-D Rastrigin at 32.08 ms through the instance API and 31.98 ms through the static adapter, both with 0 B allocated: no measurable difference. Tests also show both APIs give identical results for every algorithm.
+- [x] Is this worth shipping at all if most real problems carry data? **Shipped, as a secondary API.** It costs four small internal adapters and thin overloads, and the instance API stays primary. The interface docs and README direct problems with data to the instance API.
+
+## Implementation notes
+
+- Four internal zero-size adapters: `StaticProblemAdapter`, `StaticEnumerableAdapter`, `StaticRandomisableAdapter` and `StaticFullAdapter` (both capabilities, for random-restart steepest ascent).
+- Every algorithm gets three static overloads, mirroring the instance ones (plain, with observer, with observer and `ref Rng`). Static problems must be structs, like instance ones.
