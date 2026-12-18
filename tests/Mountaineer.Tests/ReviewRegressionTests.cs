@@ -77,8 +77,9 @@ public class ReviewRegressionTests
         Assert.Equal(0, stochastic.BestScore);
 
         state = 1L;
-        var annealing = SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new GeometricCooling(5, 0.95)) with
+        var annealing = SimulatedAnnealing.Run(ref problem, ref state, new GeometricCooling(0.95), new AnnealingOptions
         {
+            InitialTemperature = 5,
             Seed = 3,
             Stop = Stop.After(iterations: 20_000, targetScore: 0),
         });
@@ -107,29 +108,32 @@ public class ReviewRegressionTests
     {
         var problem = new Lattice(target: 0);
         var state = default(LatticeState);
-        var ex = Assert.Throws<ArgumentException>(() => SimulatedAnnealing.Run(ref problem, ref state, new AnnealingOptions<GeometricCooling> { Stop = Stop.After(iterations: 10) }));
-        Assert.Contains("temperature", ex.Message, StringComparison.OrdinalIgnoreCase);
+        var ex = Assert.Throws<InvalidOperationException>(() => SimulatedAnnealing.Run(ref problem, ref state, default(GeometricCooling), new AnnealingOptions { Stop = Stop.After(iterations: 1_000) }));
+        Assert.Contains("default-constructed", ex.Message, StringComparison.Ordinal);
+        Assert.Throws<ArgumentOutOfRangeException>(() => SimulatedAnnealing.Run(ref problem, ref state, new AnnealingOptions { InitialTemperature = -1, Stop = Stop.After(iterations: 10) }));
     }
 
     [Fact]
     public void Adaptive_cooling_stays_within_its_bounds()
     {
-        var cooling = new AdaptiveCooling(1.0, targetAcceptance: 0.5, gain: 50, minimum: 0.01, maximum: 10);
-        var t = cooling.InitialTemperature;
+        var cooling = new AdaptiveCooling(targetAcceptance: 0.5, gain: 50, minimum: 0.01, maximum: 10);
+        var t = 1.0;
         for (var i = 0; i < 100; i++)
         {
-            t = cooling.Next(t, i, acceptanceRate: 0.0); // nothing accepted: heat up as fast as allowed
+            // Nothing accepted: heat up as fast as allowed.
+            t = cooling.Next(new CoolingStep(t, InitialTemperature: 1.0, i, AcceptanceRate: 0.0));
         }
 
         Assert.Equal(10, t);
         for (var i = 0; i < 100; i++)
         {
-            t = cooling.Next(t, i, acceptanceRate: 1.0); // everything accepted: cool down as fast as allowed
+            // Everything accepted: cool down as fast as allowed.
+            t = cooling.Next(new CoolingStep(t, InitialTemperature: 1.0, i, AcceptanceRate: 1.0));
         }
 
         Assert.Equal(0.01, t);
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AdaptiveCooling(1.0, minimum: 2.0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AdaptiveCooling(1.0, maximum: 0.5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AdaptiveCooling(minimum: 2.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AdaptiveCooling(maximum: 0.5));
     }
 
     [Theory]
@@ -140,7 +144,7 @@ public class ReviewRegressionTests
         var problem = new MinimalProblem();
         var state = 0;
         var climb = HillClimbing.FirstImprovement(ref problem, ref state, new ClimbOptions { Objective = objective, Stop = Stop.After(iterations: 10) });
-        var anneal = SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new GeometricCooling(1, 0.9)) with { Objective = objective, Stop = Stop.After(iterations: 10) });
+        var anneal = SimulatedAnnealing.Run(ref problem, ref state, new GeometricCooling(0.9), new AnnealingOptions { InitialTemperature = 1, Objective = objective, Stop = Stop.After(iterations: 10) });
 
         Assert.Equal(objective, climb.Objective);
         Assert.Equal(objective, anneal.Objective);

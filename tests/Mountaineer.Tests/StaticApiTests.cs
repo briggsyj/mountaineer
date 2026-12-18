@@ -35,20 +35,23 @@ public class StaticApiTests
 
     private static readonly ClimbOptions Climb = new() { Seed = 77, Stop = Stop.After(iterations: 3_000) };
     private static readonly RestartOptions Restart = new() { Seed = 77, Restarts = 5, RestartStop = Stop.After(iterations: 400) };
-    private static readonly AnnealingOptions<AdaptiveCooling> Anneal = AnnealingOptions.Create(new AdaptiveCooling(3.0, 0.3)) with
+    private static readonly AdaptiveCooling AnnealCooling = new AdaptiveCooling(0.3);
+
+    private static readonly AnnealingOptions Anneal = new AnnealingOptions
     {
+        InitialTemperature = 3.0,
         Seed = 77,
         Stop = Stop.After(iterations: 3_000),
     };
 
-    private static SearchResult RunStatic(string algorithm, ref LatticeState state, ClimbOptions climb, RestartOptions restart, AnnealingOptions<AdaptiveCooling> anneal) => algorithm switch
+    private static SearchResult RunStatic(string algorithm, ref LatticeState state, ClimbOptions climb, RestartOptions restart, AnnealingOptions anneal) => algorithm switch
     {
         "first" => HillClimbing.FirstImprovement<StaticLattice, LatticeState>(ref state, climb),
         "stochastic" => HillClimbing.Stochastic<StaticLattice, LatticeState>(ref state, climb),
         "steepest" => HillClimbing.SteepestAscent<StaticLattice, LatticeState>(ref state, climb),
         "restart" => HillClimbing.RandomRestart<StaticLattice, LatticeState>(ref state, restart),
         "restart-steepest" => HillClimbing.RandomRestartSteepestAscent<StaticLattice, LatticeState>(ref state, restart),
-        _ => SimulatedAnnealing.Run<StaticLattice, LatticeState, AdaptiveCooling>(ref state, anneal),
+        _ => SimulatedAnnealing.Run<StaticLattice, LatticeState, AdaptiveCooling>(ref state, AnnealCooling, anneal),
     };
 
     private static SearchResult RunInstance(string algorithm, ref LatticeState state)
@@ -61,7 +64,7 @@ public class StaticApiTests
             "steepest" => HillClimbing.SteepestAscent(ref problem, ref state, Climb),
             "restart" => HillClimbing.RandomRestart(ref problem, ref state, Restart),
             "restart-steepest" => HillClimbing.RandomRestartSteepestAscent(ref problem, ref state, Restart),
-            _ => SimulatedAnnealing.Run(ref problem, ref state, Anneal),
+            _ => SimulatedAnnealing.Run(ref problem, ref state, AnnealCooling, Anneal),
         };
     }
 
@@ -93,7 +96,7 @@ public class StaticApiTests
         Assert.True(observer.Improvements > 0);
 
         var annealingObserver = CountingObserver<LatticeState>.Create();
-        SimulatedAnnealing.Run<StaticLattice, LatticeState, AdaptiveCooling, CountingObserver<LatticeState>>(ref state, Anneal, ref annealingObserver);
+        SimulatedAnnealing.Run<StaticLattice, LatticeState, AdaptiveCooling, CountingObserver<LatticeState>>(ref state, AnnealCooling, Anneal, ref annealingObserver);
         Assert.True(annealingObserver.Batches > 0);
     }
 

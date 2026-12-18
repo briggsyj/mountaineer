@@ -58,7 +58,7 @@ public static partial class HillClimbing
         Run.RequireRule(options.Stop, nameof(options));
         Run.RequireSeeded(rng);
         var start = Stopwatch.GetTimestamp();
-        var ctx = new ClimbContext(options.Stop, default, false, options.Objective, Run.OrDefault(options.BatchSize, DefaultBatchSize), start);
+        var ctx = new ClimbContext(options.Stop, default, false, options.Objective, Run.OrDefault(options.BatchSize, DefaultBatchSize, nameof(options.BatchSize)), start);
 
         TState a = default, b = default;
         problem.Copy(in state, ref a);
@@ -113,8 +113,8 @@ public static partial class HillClimbing
         Run.RequireRule(options.Stop, nameof(options));
         Run.RequireSeeded(rng);
         var start = Stopwatch.GetTimestamp();
-        var ctx = new ClimbContext(options.Stop, default, false, options.Objective, Run.OrDefault(options.BatchSize, DefaultBatchSize), start);
-        var samples = Run.OrDefault(options.StochasticSamples, DefaultStochasticSamples);
+        var ctx = new ClimbContext(options.Stop, default, false, options.Objective, Run.OrDefault(options.BatchSize, DefaultBatchSize, nameof(options.BatchSize)), start);
+        var samples = Run.OrDefault(options.StochasticSamples, DefaultStochasticSamples, nameof(options.StochasticSamples));
 
         TState a = default, b = default, c = default;
         problem.Copy(in state, ref a);
@@ -157,7 +157,7 @@ public static partial class HillClimbing
         where TObserver : struct, ISearchObserver<TState>
     {
         var start = Stopwatch.GetTimestamp();
-        var ctx = new ClimbContext(options.Stop, default, false, options.Objective, Run.OrDefault(options.BatchSize, DefaultBatchSize), start);
+        var ctx = new ClimbContext(options.Stop, default, false, options.Objective, Run.OrDefault(options.BatchSize, DefaultBatchSize, nameof(options.BatchSize)), start);
 
         TState a = default, b = default, c = default;
         problem.Copy(in state, ref a);
@@ -221,8 +221,8 @@ public static partial class HillClimbing
         Run.RequireRule(options.RestartStop, nameof(options));
         Run.RequireSeeded(rng);
         var start = Stopwatch.GetTimestamp();
-        var ctx = new ClimbContext(options.Stop, options.RestartStop, true, options.Objective, Run.OrDefault(options.BatchSize, DefaultBatchSize), start);
-        var restarts = Run.OrDefault(options.Restarts, DefaultRestarts);
+        var ctx = new ClimbContext(options.Stop, options.RestartStop, true, options.Objective, Run.OrDefault(options.BatchSize, DefaultBatchSize, nameof(options.BatchSize)), start);
+        var restarts = Run.OrDefault(options.Restarts, DefaultRestarts, nameof(options.Restarts));
 
         TState a = default, b = default;
         problem.Copy(in state, ref a);
@@ -298,8 +298,8 @@ public static partial class HillClimbing
     {
         Run.RequireSeeded(rng);
         var start = Stopwatch.GetTimestamp();
-        var ctx = new ClimbContext(options.Stop, options.RestartStop, true, options.Objective, Run.OrDefault(options.BatchSize, DefaultBatchSize), start);
-        var restarts = Run.OrDefault(options.Restarts, DefaultRestarts);
+        var ctx = new ClimbContext(options.Stop, options.RestartStop, true, options.Objective, Run.OrDefault(options.BatchSize, DefaultBatchSize, nameof(options.BatchSize)), start);
+        var restarts = Run.OrDefault(options.Restarts, DefaultRestarts, nameof(options.Restarts));
 
         TState a = default, b = default, c = default;
         problem.Copy(in state, ref a);

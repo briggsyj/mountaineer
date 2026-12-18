@@ -219,6 +219,7 @@ public struct CountingObserver<TState> : ISearchObserver<TState>
     public long LastBatchBytes;
     public double MinAcceptance;
     public double MaxAcceptance;
+    public double LastTemperature;
 
     public static CountingObserver<TState> Create(Objective objective = Objective.Minimise) => new()
     {
@@ -249,26 +250,21 @@ public struct CountingObserver<TState> : ISearchObserver<TState>
         Batches++;
         MinAcceptance = Math.Min(MinAcceptance, progress.AcceptanceRate);
         MaxAcceptance = Math.Max(MaxAcceptance, progress.AcceptanceRate);
+        LastTemperature = progress.Temperature;
     }
 }
 
 /// <summary>Constant temperature that records every acceptance rate it is given.</summary>
 public struct RecordingCooling : ICoolingSchedule
 {
-    public RecordingCooling(double temperature, List<double>? rates = null)
-    {
-        InitialTemperature = temperature;
-        Rates = rates;
-    }
-
-    public double InitialTemperature { get; }
+    public RecordingCooling(List<double>? rates = null) => Rates = rates;
 
     public List<double>? Rates { get; }
 
-    public readonly double Next(double temperature, long iteration, double acceptanceRate)
+    public readonly double Next(in CoolingStep step)
     {
-        Rates?.Add(acceptanceRate);
-        return temperature;
+        Rates?.Add(step.AcceptanceRate);
+        return step.Temperature;
     }
 }
 
@@ -344,4 +340,63 @@ public struct CancelsPartWay : IProblem<long>
     public readonly void Neighbour(in long current, ref long candidate, ref Rng rng) => candidate = current + 1;
 
     public readonly void Copy(in long source, ref long destination) => destination = source;
+}
+
+/// <summary>
+/// Weighted OneMax with delta evaluation: flipping bit i changes the score by ±Weights[i]. With
+/// integer weights the deltas are exact, so an incremental run must follow the same path as a full one.
+/// </summary>
+public struct IncrementalOneMax : IIncrementalProblem<Bits>
+{
+    private readonly double[] _weights;
+    private int _pending;
+
+    public IncrementalOneMax(double[] weights)
+    {
+        _weights = weights;
+        _pending = -1;
+    }
+
+    public long ApplyCalls { get; private set; }
+
+    public readonly Bits NewState() => new() { Values = new bool[_weights.Length] };
+
+    public readonly double Evaluate(in Bits state)
+    {
+        var sum = 0.0;
+        for (var i = 0; i < _weights.Length; i++)
+        {
+            if (state.Values[i])
+            {
+                sum += _weights[i];
+            }
+        }
+
+        return sum;
+    }
+
+    public readonly void Neighbour(in Bits current, ref Bits candidate, ref Rng rng)
+    {
+        Array.Copy(current.Values, candidate.Values, current.Values.Length);
+        var i = rng.NextInt(current.Values.Length);
+        candidate.Values[i] = !candidate.Values[i];
+    }
+
+    public readonly void Copy(in Bits source, ref Bits destination)
+    {
+        destination.Values ??= new bool[source.Values.Length];
+        Array.Copy(source.Values, destination.Values, source.Values.Length);
+    }
+
+    public double ProposeMove(in Bits current, ref Rng rng)
+    {
+        _pending = rng.NextInt(current.Values.Length);
+        return current.Values[_pending] ? -_weights[_pending] : _weights[_pending];
+    }
+
+    public void ApplyMove(ref Bits state)
+    {
+        ApplyCalls++;
+        state.Values[_pending] = !state.Values[_pending];
+    }
 }

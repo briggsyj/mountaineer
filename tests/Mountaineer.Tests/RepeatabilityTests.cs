@@ -24,8 +24,9 @@ public class RepeatabilityTests
             "steepest" => HillClimbing.SteepestAscent(ref problem, ref state, climb),
             "restart" => HillClimbing.RandomRestart(ref problem, ref state, restart),
             "restart-steepest" => HillClimbing.RandomRestartSteepestAscent(ref problem, ref state, restart),
-            _ => SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new AdaptiveCooling(3.0, 0.3, targetDecay: 0.99)) with
+            _ => SimulatedAnnealing.Run(ref problem, ref state, new AdaptiveCooling(0.3, targetDecay: 0.99), new AnnealingOptions
             {
+                InitialTemperature = 3.0,
                 Seed = seed,
                 Stop = Stop.After(iterations: 3_000),
             }),

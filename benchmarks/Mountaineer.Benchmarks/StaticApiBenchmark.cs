@@ -12,8 +12,11 @@ namespace Mountaineer.Benchmarks;
 [MemoryDiagnoser]
 public class StaticApiBenchmark
 {
-    private static readonly AnnealingOptions<GeometricCooling> Options = AnnealingOptions.Create(new GeometricCooling(10.0, 0.999)) with
+    private static readonly GeometricCooling OptionsCooling = new GeometricCooling(0.999);
+
+    private static readonly AnnealingOptions Options = new AnnealingOptions
     {
+        InitialTemperature = 10.0,
         Seed = 42,
         Stop = Stop.After(iterations: AnnealingBenchmark.Iterations),
     };
@@ -23,14 +26,14 @@ public class StaticApiBenchmark
     {
         var problem = default(Rastrigin8);
         var state = Rastrigin8.Start();
-        return SimulatedAnnealing.Run(ref problem, ref state, Options).BestScore;
+        return SimulatedAnnealing.Run(ref problem, ref state, OptionsCooling, Options).BestScore;
     }
 
     [Benchmark(Description = "Static problem via adapter")]
     public double Static()
     {
         var state = Rastrigin8.Start();
-        return SimulatedAnnealing.Run<StaticRastrigin8, Rastrigin8State, GeometricCooling>(ref state, Options).BestScore;
+        return SimulatedAnnealing.Run<StaticRastrigin8, Rastrigin8State, GeometricCooling>(ref state, OptionsCooling, Options).BestScore;
     }
 }
 
