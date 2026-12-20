@@ -17,8 +17,9 @@ public class RunnerTests
         {
             var problem = new Distance();
             var state = 0;
-            return SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new GeometricCooling(2.0, 0.95)) with
+            return SimulatedAnnealing.Run(ref problem, ref state, new GeometricCooling(0.95), new AnnealingOptions
             {
+                InitialTemperature = 2.0,
                 Seed = ctx.Seed,
                 Stop = ctx.Stop,
             });
@@ -161,8 +162,9 @@ public class RunnerTests
             {
                 var problem = new Distance();
                 var state = 0;
-                return SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new GeometricCooling(1, 0.9)) with
+                return SimulatedAnnealing.Run(ref problem, ref state, new GeometricCooling(0.9), new AnnealingOptions
                 {
+                    InitialTemperature = 1,
                     Objective = Objective.Maximise, // maximise |x - 50|: scores grow, never reach 1e9
                     Seed = ctx.Seed,
                     Stop = ctx.Stop,

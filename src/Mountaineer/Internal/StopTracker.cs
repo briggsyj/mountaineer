@@ -124,12 +124,19 @@ internal static class Run
     public static TimeSpan Elapsed(long startTimestamp) =>
         TimeSpan.FromTicks((long)((Stopwatch.GetTimestamp() - startTimestamp) * ((double)TimeSpan.TicksPerSecond / Stopwatch.Frequency)));
 
+    /// <summary>
+    /// Requires a rule that ends the run on its own. A target score alone is not enough: if the target
+    /// is never reached the run would loop forever, which is a worse failure than an exception up front.
+    /// </summary>
     public static void RequireRule(in Stop stop, string paramName)
     {
-        if (!stop.HasAnyRule)
+        if (!(stop.MaxIterations.HasValue || stop.TimeLimit.HasValue || stop.NoImprovementLimit.HasValue ||
+              stop.CancellationToken.CanBeCanceled))
         {
             throw new ArgumentException(
-                "Configure at least one stopping rule (iterations, time, target score, no-improvement limit or a cancellable token).",
+                stop.TargetScore.HasValue
+                    ? "A target score alone may never be reached. Add an iteration limit, time limit, no-improvement limit or cancellable token."
+                    : "Configure at least one stopping rule that ends the run: an iteration limit, time limit, no-improvement limit or cancellable token.",
                 paramName);
         }
     }
@@ -142,5 +149,15 @@ internal static class Run
         }
     }
 
-    public static int OrDefault(int value, int fallback) => value > 0 ? value : fallback;
+    /// <summary>Returns <paramref name="value"/>, or <paramref name="fallback"/> when it is 0.</summary>
+    /// <remarks>Negative values throw rather than fall back, because they are always a mistake.</remarks>
+    public static int OrDefault(int value, int fallback, string property)
+    {
+        if (value < 0)
+        {
+            throw new ArgumentOutOfRangeException("options", value, $"{property} must not be negative (0 means the default).");
+        }
+
+        return value > 0 ? value : fallback;
+    }
 }

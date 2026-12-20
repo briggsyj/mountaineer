@@ -48,12 +48,13 @@ public class AssertionTests
     [Fact]
     public void Rerunning_a_failing_seed_reproduces_it()
     {
-        var options = AnnealingOptions.Create(new GeometricCooling(2.0, 0.9)) with { Stop = Stop.After(iterations: 30) };
+        var cooling = new GeometricCooling(0.9);
+        var options = new AnnealingOptions { InitialTemperature = 2.0, Stop = Stop.After(iterations: 30) };
         SearchResult RunSeed(ulong seed)
         {
             var problem = new Distance();
             var state = 0;
-            return SimulatedAnnealing.Run(ref problem, ref state, options with { Seed = seed });
+            return SimulatedAnnealing.Run(ref problem, ref state, cooling, options with { Seed = seed });
         }
 
         var result = Trial.Of(ctx => RunSeed(ctx.Seed)).Runs(100).TargetScore(0).Run();

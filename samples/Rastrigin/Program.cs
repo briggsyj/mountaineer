@@ -11,9 +11,10 @@ using Mountaineer;
 var problem = new Rastrigin(step: 0.5);
 var best = RastriginState.Random(seed: 7);
 
-var options = AnnealingOptions.Create(new GeometricCooling(initial: 10.0, alpha: 0.9995)) with
+// No cooling schedule or temperature: the start temperature is estimated from the problem and the
+// default schedule cools geometrically over the 2,000,000-iteration budget.
+var options = new AnnealingOptions
 {
-    Objective = Objective.Minimise,
     Seed = 42,
     Stop = Stop.After(iterations: 2_000_000, targetScore: 1e-6),
 };
@@ -33,7 +34,7 @@ Console.WriteLine();
 // The same problem as a type (static abstract members): nothing to construct or pass by ref.
 // Fine here because Rastrigin carries no data; problems with data should use the instance API.
 var staticBest = RastriginState.Random(seed: 7);
-var staticResult = SimulatedAnnealing.Run<StaticRastrigin, RastriginState, GeometricCooling>(ref staticBest, options);
+var staticResult = SimulatedAnnealing.Run<StaticRastrigin, RastriginState>(ref staticBest, options);
 Console.WriteLine($"Static API, same seed: best {staticResult.BestScore:F6} (identical: {staticResult.BestScore == result.BestScore})");
 
 /// <summary>Eight coordinates stored inline in the struct.</summary>

@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 // Travelling salesman: the problem holds a distance matrix (passed by ref, never copied) and the
-// state owns a buffer (allocated once at start-up, then reused through Copy).
+// state owns a buffer (allocated once at start-up, then reused through Copy). It also implements
+// IIncrementalProblem, scoring a 2-opt move from the four edges it changes in O(1) instead of
+// re-measuring the whole tour, which is what RunIncremental uses.
 
 using System;
 using Mountaineer;
@@ -11,13 +13,16 @@ var problem = TravellingSalesman.RandomCities(count: 60, seed: 1);
 var tour = problem.IdentityTour();
 Console.WriteLine($"Initial tour length: {problem.Evaluate(in tour):F1}");
 
-var annealing = SimulatedAnnealing.Run(ref problem, ref tour, AnnealingOptions.Create(new GeometricCooling(initial: 50.0, alpha: 0.998)) with
-{
-    Seed = 42,
-    BatchSize = 200,
-    Stop = Stop.After(iterations: 1_000_000, noImprovement: 200_000),
-});
-Console.WriteLine($"Simulated annealing:  {annealing.BestScore:F1} ({annealing.Iterations:N0} iterations, {annealing.StopReason})");
+// The start temperature and cooling schedule are left to the library: it estimates the temperature
+// from sampled moves and cools over the iteration budget.
+var options = new AnnealingOptions { Seed = 42, Stop = Stop.After(iterations: 2_000_000) };
+
+var fullTour = problem.IdentityTour();
+var full = SimulatedAnnealing.Run(ref problem, ref fullTour, options);
+Console.WriteLine($"Simulated annealing, full evaluation:  {full.BestScore:F1} in {full.Elapsed.TotalMilliseconds:F0} ms");
+
+var annealing = SimulatedAnnealing.RunIncremental(ref problem, ref tour, options);
+Console.WriteLine($"Simulated annealing, delta evaluation: {annealing.BestScore:F1} in {annealing.Elapsed.TotalMilliseconds:F0} ms");
 
 var polished = HillClimbing.SteepestAscent(ref problem, ref tour, new ClimbOptions());
 Console.WriteLine($"Steepest-ascent 2-opt polish: {polished.BestScore:F1} ({polished.StopReason})");
@@ -33,10 +38,14 @@ public struct Tour
 }
 
 /// <summary>Symmetric TSP with 2-opt neighbours.</summary>
-public struct TravellingSalesman : IEnumerableNeighbourhood<Tour>, IRandomisable<Tour>
+public struct TravellingSalesman : IEnumerableNeighbourhood<Tour>, IRandomisable<Tour>, IIncrementalProblem<Tour>
 {
     private readonly double[] _distances;
     private readonly int _count;
+
+    // The move proposed by ProposeMove and applied by ApplyMove: reverse Order[_moveI.._moveJ].
+    private int _moveI;
+    private int _moveJ;
 
     private TravellingSalesman(double[] distances, int count)
     {
@@ -134,6 +143,32 @@ public struct TravellingSalesman : IEnumerableNeighbourhood<Tour>, IRandomisable
             (order[i], order[j]) = (order[j], order[i]);
         }
     }
+
+    public double ProposeMove(in Tour current, ref Rng rng)
+    {
+        var i = rng.NextInt(_count);
+        var j = rng.NextInt(_count);
+        _moveI = Math.Min(i, j);
+        _moveJ = Math.Max(i, j);
+
+        // Reversing nothing, or the whole tour, leaves every edge in place.
+        if (_moveI == _moveJ || (_moveI == 0 && _moveJ == _count - 1))
+        {
+            return 0.0;
+        }
+
+        // Only the edges a-b and c-e change, to a-c and b-e.
+        var order = current.Order;
+        var a = order[(_moveI - 1 + _count) % _count];
+        var b = order[_moveI];
+        var c = order[_moveJ];
+        var e = order[(_moveJ + 1) % _count];
+        return Distance(a, c) + Distance(b, e) - Distance(a, b) - Distance(c, e);
+    }
+
+    public readonly void ApplyMove(ref Tour state) => Array.Reverse(state.Order, _moveI, _moveJ - _moveI + 1);
+
+    private readonly double Distance(int from, int to) => _distances[(from * _count) + to];
 
     private static void TwoOpt(in Tour current, int i, int j, ref Tour candidate)
     {

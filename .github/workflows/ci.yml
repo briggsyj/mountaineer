@@ -21,8 +21,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
             8.0.x
@@ -31,7 +31,7 @@ jobs:
       - run: dotnet build --no-restore -c Release
       - name: Test (net8.0 and net10.0)
         run: dotnet test --no-build -c Release --filter "Category!=Quality" --logger "trx" --results-directory TestResults
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-results-${{ matrix.os }}
@@ -44,14 +44,14 @@ jobs:
     env:
       MOUNTAINEER_ARTIFACT_DIR: ${{ github.workspace }}/baseline-proposals
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
             8.0.x
             10.0.x
       - run: dotnet test tests/Mountaineer.QualityTests -c Release --filter "Category=Quality"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: baseline-proposals
@@ -62,8 +62,8 @@ jobs:
     name: Pack and check package metadata
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
             8.0.x
@@ -71,7 +71,7 @@ jobs:
       - run: dotnet pack -c Release -o artifacts
       - name: Check licence and target frameworks
         run: bash .github/scripts/check-package.sh artifacts/*.nupkg
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages
           path: artifacts/*.nupkg
@@ -80,8 +80,8 @@ jobs:
     name: Validate OpenSpec specs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npx --yes @fission-ai/openspec@2.4.1 validate --all --strict --no-interactive

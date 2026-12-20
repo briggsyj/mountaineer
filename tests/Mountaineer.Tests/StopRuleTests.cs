@@ -10,15 +10,16 @@ namespace Mountaineer.Tests;
 /// <summary>Spec: stopping rules.</summary>
 public class StopRuleTests
 {
-    private static AnnealingOptions<GeometricCooling> Anneal(Stop stop) =>
-        AnnealingOptions.Create(new GeometricCooling(2.0, 0.99)) with { Seed = 9, Stop = stop };
+    private static readonly GeometricCooling Cooling = new(alpha: 0.99);
+
+    private static AnnealingOptions Anneal(Stop stop) => new() { InitialTemperature = 2.0, Seed = 9, Stop = stop };
 
     [Fact]
     public void Target_reached_before_iteration_limit_reports_target()
     {
         var problem = new Lattice(target: 3);
         var state = default(LatticeState);
-        var result = SimulatedAnnealing.Run(ref problem, ref state, Anneal(Stop.After(iterations: 1_000_000, targetScore: 0)));
+        var result = SimulatedAnnealing.Run(ref problem, ref state, Cooling, Anneal(Stop.After(iterations: 1_000_000, targetScore: 0)));
 
         Assert.Equal(StopReason.TargetScore, result.StopReason);
         Assert.True(result.Iterations < 1_000_000);
@@ -29,7 +30,7 @@ public class StopRuleTests
     {
         var problem = new Lattice(target: 1_000);
         var state = default(LatticeState);
-        var result = SimulatedAnnealing.Run(ref problem, ref state, Anneal(Stop.After(iterations: 500, targetScore: 0)));
+        var result = SimulatedAnnealing.Run(ref problem, ref state, Cooling, Anneal(Stop.After(iterations: 500, targetScore: 0)));
 
         Assert.Equal(StopReason.MaxIterations, result.StopReason);
         Assert.Equal(500, result.Iterations);
@@ -86,7 +87,7 @@ public class StopRuleTests
         var problem = new Lattice(target: 0);
         var state = default(LatticeState);
         Assert.Throws<ArgumentException>(() => HillClimbing.FirstImprovement(ref problem, ref state, new ClimbOptions()));
-        Assert.Throws<ArgumentException>(() => SimulatedAnnealing.Run(ref problem, ref state, AnnealingOptions.Create(new GeometricCooling(1, 0.5))));
+        Assert.Throws<ArgumentException>(() => SimulatedAnnealing.Run(ref problem, ref state, new GeometricCooling(0.5), new AnnealingOptions { InitialTemperature = 1 }));
         Assert.Throws<ArgumentException>(() => HillClimbing.RandomRestart(ref problem, ref state, new RestartOptions()));
     }
 
