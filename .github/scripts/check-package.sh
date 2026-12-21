@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Checks that each package declares LGPL-3.0-only and ships net8.0 and net10.0 assets.
+# Checks that each package declares LGPL-3.0-only, ships net8.0 and net10.0 assets, includes its
+# readme, and has a matching symbol package.
 set -euo pipefail
 
 status=0
@@ -17,5 +18,13 @@ for package in "$@"; do
       status=1
     fi
   done
+  if ! grep -q '<readme>README.md</readme>' <<<"$nuspec" || ! grep -qx 'README.md' <<<"$files"; then
+    echo "::error::$package does not include README.md"
+    status=1
+  fi
+  if [ ! -f "${package%.nupkg}.snupkg" ]; then
+    echo "::error::$package has no matching .snupkg"
+    status=1
+  fi
 done
 exit $status

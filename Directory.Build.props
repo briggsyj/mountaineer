@@ -12,7 +12,8 @@
     <RepositoryUrl>https://github.com/briggsyj/mountaineer</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <!-- Release builds set the version from the tag: dotnet pack -p:Version=1.2.3 -->
+    <PackageReleaseNotes>https://github.com/briggsyj/mountaineer/releases</PackageReleaseNotes>
+    <!-- The release version. CI and pre-release builds override it with -p:Version; see docs/releasing.md. -->
     <Version>0.1.0</Version>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>

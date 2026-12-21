@@ -33,7 +33,8 @@ npx --yes @fission-ai/openspec@latest validate --all --strict
 ```
 
 - Warnings are errors (`TreatWarningsAsErrors`). Fix the cause; add to `NoWarn` only with a comment saying why.
-- CI runs the unit tests on Linux, Windows and macOS, the quality tests on Linux only, a pack check, and OpenSpec validation. Make all of them pass.
+- CI runs the unit tests on Linux, Windows and macOS, the quality tests on Linux only, a pack check (version, release notes, package contents), OpenSpec validation and CodeQL. Make all of them pass.
+- Releases are cut by CI from `main`; never push tags. See [docs/releasing.md](docs/releasing.md).
 - Rewrite a baseline only when a change is meant to alter search quality: set `MOUNTAINEER_UPDATE_BASELINES` to the baseline name (wildcards allowed, `all` for every one), and say why in the pull request.
 - If the official .NET installer is blocked in your environment, install `dotnet-sdk-8.0` and `dotnet-sdk-10.0` from your package manager.
 

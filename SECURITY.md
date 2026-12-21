@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Mountaineer has no released versions yet. Once it does, security fixes will go to the latest minor release.
+Mountaineer is pre-1.0. Security fixes go to the latest release only.
 
 ## Reporting a vulnerability
 

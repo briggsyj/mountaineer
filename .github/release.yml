@@ -1,0 +1,13 @@
+# Groups the notes GitHub generates for releases that have no docs/releases/<tag>.md file.
+changelog:
+  exclude:
+    authors: [dependabot]
+  categories:
+    - title: Breaking changes
+      labels: [breaking-change]
+    - title: New features
+      labels: [enhancement]
+    - title: Bug fixes
+      labels: [bug]
+    - title: Other changes
+      labels: ["*"]
