@@ -41,7 +41,9 @@ public class StopRuleTests
     {
         var problem = new Lattice(target: 1_000_000_000);
         var state = default(LatticeState);
-        var result = HillClimbing.FirstImprovement(ref problem, ref state, new ClimbOptions { Stop = Stop.After(time: TimeSpan.FromMilliseconds(50)) });
+        // The iteration cap only bounds the run if the time limit is ever broken.
+        var stop = Stop.After(time: TimeSpan.FromMilliseconds(50)).OrAfter(iterations: 1_000_000_000);
+        var result = HillClimbing.FirstImprovement(ref problem, ref state, new ClimbOptions { Stop = stop });
 
         Assert.Equal(StopReason.TimeLimit, result.StopReason);
         Assert.True(result.Elapsed >= TimeSpan.FromMilliseconds(50));
