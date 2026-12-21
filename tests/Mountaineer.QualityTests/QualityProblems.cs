@@ -16,7 +16,7 @@ public struct RuggedLine : IRandomisable<int>, IEnumerableNeighbourhood<int>
     public static double Score(int x)
     {
         var d = Math.Abs(x - Optimum);
-        return d + (10 * (d % 10 == 0 ? 0 : 1));
+        return d + (d % 10 == 0 ? 0.0 : 10.0);
     }
 
     public readonly double Evaluate(in int x) => Score(x);

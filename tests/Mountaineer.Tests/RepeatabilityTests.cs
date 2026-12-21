@@ -74,7 +74,7 @@ public class RepeatabilityTests
 
         var (first, firstState) = RunIncremental(1234);
         var (second, secondState) = RunIncremental(1234);
-        var (other, otherState) = RunIncremental(4321);
+        var (_, otherState) = RunIncremental(4321);
 
         Assert.Equal(first.BestScore, second.BestScore);
         Assert.Equal(first.Iterations, second.Iterations);
