@@ -4,52 +4,68 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older runs. Runs on main always finish, because the
+# Release workflow waits for them.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
 jobs:
   build-test:
     name: Build and test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
+          global-json-file: global.json
+          dotnet-version: 8.0.x
       - run: dotnet restore
       - run: dotnet build --no-restore -c Release
       - name: Test (net8.0 and net10.0)
-        run: dotnet test --no-build -c Release --filter "Category!=Quality" --logger "trx" --results-directory TestResults
+        run: >-
+          dotnet test --no-build -c Release --filter "Category!=Quality"
+          --logger trx --results-directory TestResults
+          --blame-hang-timeout 5m
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-results-${{ matrix.os }}
           path: TestResults
+          if-no-files-found: ignore
 
   quality:
     name: Quality and baseline tests
     # One fixed OS and runtime, so results are comparable with the committed baselines.
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       MOUNTAINEER_ARTIFACT_DIR: ${{ github.workspace }}/baseline-proposals
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
+          global-json-file: global.json
+          dotnet-version: 8.0.x
       - run: dotnet test tests/Mountaineer.QualityTests -c Release --filter "Category=Quality"
       - uses: actions/upload-artifact@v7
         if: always()
@@ -59,29 +75,61 @@ jobs:
           if-no-files-found: ignore
 
   pack:
-    name: Pack and check package metadata
+    name: Pack and check packages
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
-      - run: dotnet pack -c Release -o artifacts
-      - name: Check licence and target frameworks
+          global-json-file: global.json
+          dotnet-version: 8.0.x
+      - name: Check version and release notes
+        run: bash .github/scripts/check-version.sh
+      # CI packages get a -ci.<run> suffix, so they can never be mistaken for a release.
+      - name: Pack
+        run: |
+          version=$(bash .github/scripts/read-version.sh)
+          if [[ "$version" == *-* ]]; then
+            version="$version.ci.$GITHUB_RUN_NUMBER"
+          else
+            version="$version-ci.$GITHUB_RUN_NUMBER"
+          fi
+          dotnet pack -c Release -o artifacts -p:Version="$version"
+      - name: Check licence, target frameworks and readme
         run: bash .github/scripts/check-package.sh artifacts/*.nupkg
       - uses: actions/upload-artifact@v7
         with:
           name: packages
-          path: artifacts/*.nupkg
+          path: |
+            artifacts/*.nupkg
+            artifacts/*.snupkg
 
   specs:
     name: Validate OpenSpec specs
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npx --yes @fission-ai/openspec@2.4.1 validate --all --strict --no-interactive
+
+  # One check to require in branch protection, so adding or renaming a job above does not need
+  # a settings change.
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [build-test, quality, pack, specs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo "All CI jobs passed."
