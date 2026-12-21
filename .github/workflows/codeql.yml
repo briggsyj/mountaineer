@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   analyse:
-    name: Analyse (${{ matrix.language }})
+    name: Analyse
     # Code scanning is free for public repositories only, so this does nothing while private.
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest

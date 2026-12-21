@@ -79,6 +79,12 @@ jobs:
               echo "::error::Directory.Build.props already has a pre-release version ($version); leave the suffix empty"
               exit 1
             fi
+            # The pre-release must lead up to an unreleased version: 0.1.0-rc.1 after 0.1.0
+            # would sort below the release it claims to precede.
+            if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+              echo "::error::v$version is already released; bump <Version> to the next version first"
+              exit 1
+            fi
             version="$version-$SUFFIX"
           fi
           bash .github/scripts/check-version.sh "$version"
