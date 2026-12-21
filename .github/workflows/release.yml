@@ -3,16 +3,15 @@ name: Release
 # Cuts a GitHub release from main once CI has passed. See docs/releasing.md.
 #
 # - Stable or pre-release from a version bump: change <Version> in Directory.Build.props
-#   (for example 1.0.0 or 1.0.0-rc.1) and merge. The release runs after CI passes on main.
+#   (for example 1.0.0 or 1.0.0-rc.1) and merge. CI calls this workflow after every job passes
+#   on a push to main.
 # - Pre-release without a version bump: run this workflow by hand on main with a suffix such as
-#   beta.1. It releases <Version>-beta.1 from the latest main commit that passed CI.
+#   beta.1. It releases <Version>-beta.1 from the latest main commit, once CI has passed on it.
 #
-# Each version is released once. A version with a suffix is marked as a pre-release.
+# Each version is released once. A version with a suffix is marked as a pre-release. Both
+# triggers only ever build a commit already on main, never code from a pull request.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
     inputs:
       prerelease:
@@ -37,13 +36,6 @@ jobs:
     name: Work out the version
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Only CI runs for pushes to this repository's main. A pull request from a fork whose branch
-    # is also called main must never trigger a release.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
     permissions:
       contents: read
       actions: read
@@ -55,14 +47,13 @@ jobs:
       release: ${{ steps.version.outputs.release }}
     steps:
       - name: Require main
-        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        if: github.ref != 'refs/heads/main'
         run: |
           echo "::error::Releases are cut from main only, not $GITHUB_REF"
           exit 1
 
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -70,8 +61,8 @@ jobs:
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-          SUFFIX: ${{ inputs.prerelease }}
+          SHA: ${{ github.sha }}
+          SUFFIX: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease || '' }}
         run: |
           version=$(bash .github/scripts/read-version.sh)
           if [ -n "$SUFFIX" ]; then
@@ -202,16 +193,23 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - uses: NuGet/login@v1
-        id: login
-        with:
-          user: ${{ vars.NUGET_USER }}
-
+      # The trusted-publishing exchange from the NuGet docs, inline rather than through a
+      # third-party action: swap this job's OIDC token for a one-hour, single-use API key.
       - name: Push packages
         env:
-          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-        run: >-
-          dotnet nuget push "artifacts/*.nupkg"
-          --api-key "$NUGET_API_KEY"
-          --source https://api.nuget.org/v3/index.json
-          --skip-duplicate
+          NUGET_USER: ${{ vars.NUGET_USER }}
+        run: |
+          oidc=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://www.nuget.org" | jq -r '.value')
+          echo "::add-mask::$oidc"
+          body=$(jq -n --arg user "$NUGET_USER" '{username: $user, tokenType: "ApiKey"}')
+          key=$(curl -sSf -X POST https://www.nuget.org/api/v2/token \
+            -H "Content-Type: application/json" -H "Authorization: Bearer $oidc" \
+            -d "$body" | jq -r '.apiKey')
+          echo "::add-mask::$key"
+          if [ -z "$key" ] || [ "$key" = null ]; then
+            echo "::error::nuget.org did not issue an API key; check the trusted publishing policy"
+            exit 1
+          fi
+          dotnet nuget push "artifacts/*.nupkg" --api-key "$key" \
+            --source https://api.nuget.org/v3/index.json --skip-duplicate

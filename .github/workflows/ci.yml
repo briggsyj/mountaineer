@@ -9,8 +9,8 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request cancels its older runs. Runs on main always finish, because the
-# Release workflow waits for them.
+# A new push to a pull request cancels its older runs. Runs on main always finish, because they
+# end in the release job.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -133,3 +133,16 @@ jobs:
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
       - run: echo "All CI jobs passed."
+
+  # Releases the version in Directory.Build.props if it is not tagged yet. Only on pushes to
+  # main, so a pull request never runs release code with write permissions.
+  release:
+    name: Release
+    needs: ci-passed
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/release.yml
