@@ -10,9 +10,12 @@ namespace Mountaineer.Tests;
 /// <summary>Regression tests for issues raised in the first review of the core library.</summary>
 public class ReviewRegressionTests
 {
-    // Time-limit tests assert on evaluations, not wall-clock overshoot: loaded CI runners can stall a
-    // thread for a second, but a run that checks the clock mid-scan always stops long before one full
-    // scan of HugeNeighbourhood (100 million evaluations, several seconds of work).
+    /*
+     * Time-limit tests assert on evaluations, not wall-clock overshoot: loaded CI runners can stall a
+     * thread for a second, but a run that checks the clock mid-scan always stops long before one full
+     * scan of HugeNeighbourhood (100 million evaluations, several seconds of work). Each run also has
+     * an iteration cap, so a broken time limit or cancellation fails the test instead of hanging it.
+     */
 
     [Fact]
     public void Time_limit_interrupts_a_wide_steepest_ascent_scan()
@@ -20,7 +23,7 @@ public class ReviewRegressionTests
         var problem = new HugeNeighbourhood();
         var state = 1L;
         var limit = TimeSpan.FromMilliseconds(50);
-        var result = HillClimbing.SteepestAscent(ref problem, ref state, new ClimbOptions { Stop = Stop.After(time: limit) });
+        var result = HillClimbing.SteepestAscent(ref problem, ref state, new ClimbOptions { Stop = Stop.After(time: limit).OrAfter(iterations: 2) });
 
         Assert.Equal(StopReason.TimeLimit, result.StopReason);
         Assert.True(result.Evaluations < HugeNeighbourhood.Width, $"{result.Evaluations} evaluations: the first scan was not interrupted");
@@ -37,7 +40,7 @@ public class ReviewRegressionTests
         var result = HillClimbing.Stochastic(ref problem, ref state, new ClimbOptions
         {
             StochasticSamples = 100_000_000,
-            Stop = Stop.When(cts.Token),
+            Stop = Stop.When(cts.Token).OrAfter(iterations: 2),
         });
 
         Assert.Equal(StopReason.Cancelled, result.StopReason);
@@ -51,7 +54,7 @@ public class ReviewRegressionTests
         var problem = new HugeNeighbourhood();
         var state = 1L;
         var limit = TimeSpan.FromMilliseconds(50);
-        var result = HillClimbing.RandomRestartSteepestAscent(ref problem, ref state, new RestartOptions { Restarts = 5, Stop = Stop.After(time: limit) });
+        var result = HillClimbing.RandomRestartSteepestAscent(ref problem, ref state, new RestartOptions { Restarts = 5, Stop = Stop.After(time: limit).OrAfter(iterations: 2) });
 
         Assert.Equal(StopReason.TimeLimit, result.StopReason);
         Assert.True(result.Evaluations < HugeNeighbourhood.Width, $"{result.Evaluations} evaluations: the first scan was not interrupted");

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "name": "restart-steepest-rugged-line",
+  "createdUtc": "2026-12-21T01:24:54.0156363+00:00",
+  "environment": {
+    "mountaineerVersion": "0.1.0",
+    "runtime": ".NET 10.0",
+    "os": "linux-x64"
+  },
+  "trial": {
+    "runs": 100,
+    "seeds": {
+      "kind": "sequential",
+      "start": 1
+    },
+    "stop": {
+      "iterations": 50000,
+      "targetScore": 0
+    },
+    "objective": "minimise",
+    "configHash": "sha256:f1ad90c2ecd825c0296732b1115882f506f48f10cdc1e2a9227f6d08f49d6d0b"
+  },
+  "metrics": {
+    "evaluationsMedian": {
+      "value": 818,
+      "tolerance": {
+        "relative": 0.1
+      },
+      "direction": "lowerIsBetter"
+    },
+    "medianScore": {
+      "value": 0,
+      "tolerance": {
+        "relative": 0.05
+      },
+      "direction": "lowerIsBetter"
+    },
+    "successRate": {
+      "value": 0.78,
+      "tolerance": {
+        "absolute": 0.05
+      },
+      "direction": "higherIsBetter"
+    }
+  }
+}

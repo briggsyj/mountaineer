@@ -62,6 +62,45 @@ These are spec requirements, not style preferences. A change that breaks one wil
 
 Check performance-sensitive changes with the benchmarks and quote before and after numbers in the pull request.
 
+## Testing
+
+Mountaineer is a library other people will build on, and `Mountaineer.Testing` exists to make their tests trustworthy, so our own tests are held to the highest bar for reliability. A test must give the same answer on every run, on every OS in CI, on a loaded runner. These rules are review blockers, the same as the design rules.
+
+**Coverage**
+
+- Every spec requirement has a test, and every scenario in `openspec/specs/*/spec.md` maps to one. Name the spec area in the test class summary (`/// <summary>Spec: stopping rules.</summary>`).
+- Every bug fix lands with a regression test that fails without the fix.
+- Every algorithm and variant has a test in each suite that applies: behaviour (`AlgorithmTests`), repeatability (`RepeatabilityTests`), zero allocation (`AllocationAndCopyTests`) and a quality test with a committed baseline (`tests/Mountaineer.QualityTests`).
+- Test edge cases on purpose: zero and one iteration, already at the target, NaN and infinite scores, empty or single-element neighbourhoods, both objectives, and the limits of every option.
+- A missing capability is tested as a compile error (`CompileTimeTests`), not as a runtime exception.
+
+**Determinism**
+
+- Every test that uses randomness uses a fixed seed. `SeedSource.Random()` is for exploratory runs, never committed tests.
+- Assert exact values where the result is deterministic: same seed, same scores, iterations, evaluations and final state. Do not loosen an exact assertion into a range to make it pass.
+- Pinned values (such as `RngPins`) are computed independently of this library and say where they came from.
+- Statistical assertions go through `Mountaineer.Testing`, not hand-rolled thresholds. Quality budgets are set so about 80% of runs succeed, so a regression in either direction moves the success rate.
+
+**No dependence on time or scheduling**
+
+- Never make a test's outcome depend on wall-clock speed, timers or thread scheduling. CI runners stall threads for seconds.
+- Cancel from inside the run, after a set number of evaluations (see `CancelsPartWay`), not with `CancelAfter` or a timer thread.
+- Time-limit tests assert that the run stopped for the right reason and within a bounded number of evaluations, never how close it came to the limit.
+- Never use `Thread.Sleep` or `Task.Delay` to order events or wait for a result. Where a sleep only nudges timing, force the order some other way too and say so in a comment.
+- Give every potentially long run a second, iteration-based stop rule, so a broken stop rule fails the test instead of hanging CI. CI also kills any test session that hangs for 5 minutes (`--blame-hang-timeout`).
+
+**Isolation**
+
+- Tests do not share mutable state. Tests that touch environment variables or the file system go in the `Environment` collection, which runs alone, and use a fresh temp folder (`EnvScope`).
+- Allocation tests measure with `GC.GetAllocatedBytesForCurrentThread`, warm up the JIT with one unmeasured pass first, and belong to the `Allocation` collection.
+- Tests pass in any order and in parallel; never rely on another test having run first.
+
+**Flaky tests**
+
+- A flaky test is a bug. Find and fix the cause; do not retry, skip, quarantine, widen a tolerance or raise a timeout to hide it.
+- Before you push a test that involves timing, threads, the file system or the environment, run the suite at least three times, once with every core busy (for example, a background `while :; do :; done` per core), and say in the pull request that you did.
+- If a test fails in CI and you cannot reproduce it, record what you saw in an issue and link it from the pull request; do not re-run CI until it passes.
+
 ## Code style
 
 - Follow [`.editorconfig`](.editorconfig): file-scoped namespaces, braces always, four-space indent, LF line endings.
@@ -75,7 +114,6 @@ Check performance-sensitive changes with the benchmarks and quote before and aft
 - Public APIs need XML doc comments (see [Comments](#comments)).
 - British spelling in identifiers and docs, matching the existing API (`Neighbour`, `Randomise`, `optimiser`).
 - Nullable reference types are on and implicit usings are off; add `using` directives explicitly.
-- Tests that use randomness use fixed seeds. Statistical assertions go through `Mountaineer.Testing`, not hand-rolled thresholds.
 
 ## Comments
 
