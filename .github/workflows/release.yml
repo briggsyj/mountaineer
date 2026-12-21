@@ -1,13 +1,23 @@
 name: Release
 
-# Releases whatever version Directory.Build.props names, once per version, after CI passes on
-# main. Bumping <Version> on main is the only step needed to cut a release.
+# Cuts a GitHub release from main once CI has passed. See docs/releasing.md.
+#
+# - Stable or pre-release from a version bump: change <Version> in Directory.Build.props
+#   (for example 1.0.0 or 1.0.0-rc.1) and merge. CI calls this workflow after every job passes
+#   on a push to main.
+# - Pre-release without a version bump: run this workflow by hand on main with a suffix such as
+#   beta.1. It releases <Version>-beta.1 from the latest main commit, once CI has passed on it.
+#
+# Each version is released once. A version with a suffix is marked as a pre-release. Both
+# triggers only ever build a commit already on main, never code from a pull request.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
+    inputs:
+      prerelease:
+        description: Pre-release suffix, such as alpha.1, beta.1 or rc.1. Leave empty to release the version in Directory.Build.props.
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -19,63 +29,140 @@ concurrency:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
 jobs:
-  release:
-    name: Tag and create GitHub release
+  prepare:
+    name: Work out the version
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    timeout-minutes: 5
     permissions:
-      contents: write
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.version.outputs.sha }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      release: ${{ steps.version.outputs.release }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases are cut from main only, not $GITHUB_REF"
+          exit 1
+
+      - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Read version
+      - name: Read and check version
         id: version
-        run: |
-          version=$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props)
-          if [ -z "$version" ]; then
-            echo "::error::No <Version> in Directory.Build.props"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Tag v$version already exists; nothing to release."
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: actions/setup-dotnet@v4
-        if: steps.version.outputs.exists == 'false'
-        with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
-
-      - name: Pack
-        if: steps.version.outputs.exists == 'false'
-        run: |
-          dotnet pack -c Release -o artifacts -p:Version=${{ steps.version.outputs.version }}
-          bash .github/scripts/check-package.sh artifacts/*.nupkg
-
-      # Pre-1.0 versions and versions with a suffix (1.0.0-rc.1) are marked as pre-releases.
-      # Notes come from docs/releases/<tag>.md when it exists, otherwise GitHub generates them.
-      - name: Create tag and release
-        if: steps.version.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-          TAG: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.version }}
+          SHA: ${{ github.sha }}
+          SUFFIX: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease || '' }}
+        run: |
+          version=$(bash .github/scripts/read-version.sh)
+          if [ -n "$SUFFIX" ]; then
+            if [[ "$version" == *-* ]]; then
+              echo "::error::Directory.Build.props already has a pre-release version ($version); leave the suffix empty"
+              exit 1
+            fi
+            # The pre-release must lead up to an unreleased version: 0.1.0-rc.1 after 0.1.0
+            # would sort below the release it claims to precede.
+            if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+              echo "::error::v$version is already released; bump <Version> to the next version first"
+              exit 1
+            fi
+            version="$version-$SUFFIX"
+          fi
+          bash .github/scripts/check-version.sh "$version"
+
+          # A manual run must not skip CI: require a successful CI run on this exact commit.
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=1" --jq '.total_count')
+            if [ "$passed" = 0 ]; then
+              echo "::error::CI has not passed on $SHA yet; wait for it, then run this again"
+              exit 1
+            fi
+          fi
+
+          prerelease=false
+          [[ "$version" == *-* ]] && prerelease=true
+          release=true
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            release=false
+            echo "Tag v$version already exists; nothing to release."
+          fi
+          {
+            echo "sha=$SHA"
+            echo "version=$version"
+            echo "tag=v$version"
+            echo "prerelease=$prerelease"
+            echo "release=$release"
+          } >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Tag and create GitHub release
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          dotnet-version: 8.0.x
+
+      - name: Pack
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          dotnet pack -c Release -o artifacts -p:Version="$VERSION"
+          bash .github/scripts/check-package.sh artifacts/*.nupkg
+
+      # Signed SLSA build provenance, so users can check a package came from this workflow.
+      # GitHub offers attestations for public repositories (and private ones on Enterprise).
+      - uses: actions/attest-build-provenance@v4
+        if: ${{ !github.event.repository.private }}
+        with:
+          subject-path: |
+            artifacts/*.nupkg
+            artifacts/*.snupkg
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-packages
+          path: |
+            artifacts/*.nupkg
+            artifacts/*.snupkg
+
+      # Notes come from docs/releases/<tag>.md when it exists (required for stable versions),
+      # otherwise GitHub generates them from the merged pull requests.
+      - name: Create tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
         run: |
           args=(--target "$SHA" --title "Mountaineer $VERSION")
-          if [[ "$VERSION" == 0.* || "$VERSION" == *-* ]]; then
-            args+=(--prerelease)
+          if [ "$PRERELEASE" = true ]; then
+            args+=(--prerelease --latest=false)
+          else
+            args+=(--latest)
           fi
           notes="docs/releases/$TAG.md"
           if [ -f "$notes" ]; then
@@ -84,3 +171,45 @@ jobs:
             args+=(--generate-notes)
           fi
           gh release create "$TAG" "${args[@]}" artifacts/*.nupkg artifacts/*.snupkg
+
+  # Off until the repository variable NUGET_PUBLISH is set to true. Uses NuGet trusted
+  # publishing (OIDC), so no long-lived API key is stored. See docs/releasing.md for set-up.
+  nuget:
+    name: Publish to NuGet
+    needs: [prepare, release]
+    if: vars.NUGET_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: nuget
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-packages
+          path: artifacts
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # The trusted-publishing exchange from the NuGet docs, inline rather than through a
+      # third-party action: swap this job's OIDC token for a one-hour, single-use API key.
+      - name: Push packages
+        env:
+          NUGET_USER: ${{ vars.NUGET_USER }}
+        run: |
+          oidc=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://www.nuget.org" | jq -r '.value')
+          echo "::add-mask::$oidc"
+          body=$(jq -n --arg user "$NUGET_USER" '{username: $user, tokenType: "ApiKey"}')
+          key=$(curl -sSf -X POST https://www.nuget.org/api/v2/token \
+            -H "Content-Type: application/json" -H "Authorization: Bearer $oidc" \
+            -d "$body" | jq -r '.apiKey')
+          echo "::add-mask::$key"
+          if [ -z "$key" ] || [ "$key" = null ]; then
+            echo "::error::nuget.org did not issue an API key; check the trusted publishing policy"
+            exit 1
+          fi
+          dotnet nuget push "artifacts/*.nupkg" --api-key "$key" \
+            --source https://api.nuget.org/v3/index.json --skip-duplicate

@@ -33,7 +33,8 @@ npx --yes @fission-ai/openspec@latest validate --all --strict
 ```
 
 - Warnings are errors (`TreatWarningsAsErrors`). Fix the cause; add to `NoWarn` only with a comment saying why.
-- CI runs the unit tests on Linux, Windows and macOS, the quality tests on Linux only, a pack check, and OpenSpec validation. Make all of them pass.
+- CI runs the unit tests on Linux, Windows and macOS, the quality tests on Linux only, a pack check (version, release notes, package contents), OpenSpec validation and CodeQL. Make all of them pass.
+- Releases are cut by CI from `main`; never push tags. See [docs/releasing.md](docs/releasing.md).
 - Rewrite a baseline only when a change is meant to alter search quality: set `MOUNTAINEER_UPDATE_BASELINES` to the baseline name (wildcards allowed, `all` for every one), and say why in the pull request.
 - If the official .NET installer is blocked in your environment, install `dotnet-sdk-8.0` and `dotnet-sdk-10.0` from your package manager.
 
@@ -86,7 +87,7 @@ Mountaineer is a library other people will build on, and `Mountaineer.Testing` e
 - Cancel from inside the run, after a set number of evaluations (see `CancelsPartWay`), not with `CancelAfter` or a timer thread.
 - Time-limit tests assert that the run stopped for the right reason and within a bounded number of evaluations, never how close it came to the limit.
 - Never use `Thread.Sleep` or `Task.Delay` to order events or wait for a result. Where a sleep only nudges timing, force the order some other way too and say so in a comment.
-- Give every potentially long run a second, iteration-based stop rule, so a broken stop rule fails the test instead of hanging CI. CI also kills any test session that hangs for 10 minutes (`--blame-hang-timeout`).
+- Give every potentially long run a second, iteration-based stop rule, so a broken stop rule fails the test instead of hanging CI. CI also kills any test session that hangs for 5 minutes (`--blame-hang-timeout`).
 
 **Isolation**
 

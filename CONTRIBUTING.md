@@ -39,7 +39,7 @@ Review comments use [Conventional Comments](https://conventionalcomments.org/) (
 
 ## Releasing
 
-Releases are cut by CI. To release, change `<Version>` in [`Directory.Build.props`](Directory.Build.props) and add notes as `docs/releases/v<version>.md` in the same pull request. Once CI passes on `main`, the Release workflow tags `v<version>`, packs both packages and creates a GitHub release with them attached. Versions below 1.0 and versions with a suffix are marked as pre-releases. Nothing is published to NuGet yet.
+Releases are cut by CI from `main`: bump `<Version>` in [`Directory.Build.props`](Directory.Build.props) and add release notes, or run the Release workflow by hand for a pre-release. See [docs/releasing.md](docs/releasing.md).
 
 ## Code of Conduct
 
