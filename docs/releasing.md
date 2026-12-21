@@ -17,7 +17,7 @@ Use `alpha` for incomplete features, `beta` once the API is settled, and `rc` fo
 ## Cutting a stable release
 
 1. In one pull request, set `<Version>` in `Directory.Build.props` to the new version and add `docs/releases/v<version>.md`. CI fails if a stable version has no notes file.
-2. Merge it. Once CI passes on `main`, the Release workflow tags `v<version>`, packs both packages, attests them and creates the GitHub release with the `.nupkg` and `.snupkg` files attached.
+2. Merge it. Once every CI job passes on `main`, CI runs the Release workflow, which tags `v<version>`, packs both packages, attests them and creates the GitHub release with the `.nupkg` and `.snupkg` files attached.
 
 ## Cutting a pre-release
 
@@ -40,7 +40,7 @@ gh attestation verify Mountaineer.1.0.0.nupkg --repo briggsyj/mountaineer
 
 Not enabled yet. The Release workflow has a `nuget` job that is skipped until it is turned on. It uses [NuGet trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), so no API key is stored in the repository. To turn it on:
 
-1. On nuget.org, add a trusted publishing policy for this repository, workflow file `release.yml` and environment `nuget`.
+1. On nuget.org, add trusted publishing policies for this repository with environment `nuget`: one for workflow file `ci.yml` (automatic releases, where CI calls `release.yml`) and one for `release.yml` (manual pre-releases). Check the first publish; if nuget.org matches reusable workflows differently, adjust the policies.
 2. In the repository settings, create an environment called `nuget`. Add required reviewers if each publish should wait for approval.
 3. Add repository variables `NUGET_USER` (the nuget.org account name, not the email address) and `NUGET_PUBLISH` set to `true`.
 
