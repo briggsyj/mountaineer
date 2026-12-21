@@ -49,6 +49,42 @@ public class RepeatabilityTests
     }
 
     [Fact]
+    public void Incremental_annealing_with_the_same_seed_twice_gives_the_same_result()
+    {
+        // Few enough iterations that the run has not converged, so a lost seed would show.
+        (SearchResult, bool[]) RunIncremental(ulong seed)
+        {
+            var weights = new double[48];
+            for (var i = 0; i < weights.Length; i++)
+            {
+                weights[i] = 1.0 + (i % 5);
+            }
+
+            var problem = new IncrementalOneMax(weights);
+            var state = problem.NewState();
+            var options = new AnnealingOptions
+            {
+                Seed = seed,
+                Objective = Objective.Maximise,
+                Stop = Stop.After(iterations: 300),
+            };
+            var result = SimulatedAnnealing.RunIncremental(ref problem, ref state, options);
+            return (result, state.Values);
+        }
+
+        var (first, firstState) = RunIncremental(1234);
+        var (second, secondState) = RunIncremental(1234);
+        var (other, otherState) = RunIncremental(4321);
+
+        Assert.Equal(first.BestScore, second.BestScore);
+        Assert.Equal(first.Iterations, second.Iterations);
+        Assert.Equal(first.Evaluations, second.Evaluations);
+        Assert.Equal(first.StopReason, second.StopReason);
+        Assert.Equal(firstState, secondState);
+        Assert.NotEqual(firstState, otherState);
+    }
+
+    [Fact]
     public void Different_seeds_give_different_streams()
     {
         var a = new Rng(1);

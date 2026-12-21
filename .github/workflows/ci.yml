@@ -30,7 +30,7 @@ jobs:
       - run: dotnet restore
       - run: dotnet build --no-restore -c Release
       - name: Test (net8.0 and net10.0)
-        run: dotnet test --no-build -c Release --filter "Category!=Quality" --logger "trx" --results-directory TestResults
+        run: dotnet test --no-build -c Release --filter "Category!=Quality" --logger "trx" --results-directory TestResults --blame-hang-timeout 10m
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -50,7 +50,7 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
-      - run: dotnet test tests/Mountaineer.QualityTests -c Release --filter "Category=Quality"
+      - run: dotnet test tests/Mountaineer.QualityTests -c Release --filter "Category=Quality" --blame-hang-timeout 10m
       - uses: actions/upload-artifact@v7
         if: always()
         with:

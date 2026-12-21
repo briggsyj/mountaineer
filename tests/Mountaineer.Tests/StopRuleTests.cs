@@ -61,13 +61,19 @@ public class StopRuleTests
     [Fact]
     public void Cancellation_stops_the_run()
     {
+        /*
+         * The problem cancels the token itself after a fixed number of evaluations. A timer
+         * (CancelAfter) made this test depend on thread-pool scheduling, which stalls on loaded CI
+         * runners. The iteration cap only bounds the run if cancellation is ever broken.
+         */
         using var cts = new CancellationTokenSource();
-        var problem = new Lattice(target: 1_000_000_000);
-        var state = default(LatticeState);
-        cts.CancelAfter(TimeSpan.FromMilliseconds(30));
-        var result = HillClimbing.Stochastic(ref problem, ref state, new ClimbOptions { Stop = Stop.When(cts.Token).OrAfter(TimeSpan.FromMinutes(1)) });
+        var problem = new CancelsPartWay { Source = cts, CancelAfter = 5_000 };
+        var state = 1L;
+        var options = new ClimbOptions { Stop = Stop.When(cts.Token).OrAfter(iterations: 10_000_000) };
+        var result = HillClimbing.Stochastic(ref problem, ref state, options);
 
         Assert.Equal(StopReason.Cancelled, result.StopReason);
+        Assert.InRange(problem.EvaluationsAfterCancel, 0, 255);
     }
 
     [Fact]

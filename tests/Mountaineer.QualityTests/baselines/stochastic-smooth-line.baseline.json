@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "name": "stochastic-smooth-line",
+  "createdUtc": "2026-12-21T01:24:54.11185+00:00",
+  "environment": {
+    "mountaineerVersion": "0.1.0",
+    "runtime": ".NET 10.0",
+    "os": "linux-x64"
+  },
+  "trial": {
+    "runs": 100,
+    "seeds": {
+      "kind": "sequential",
+      "start": 1
+    },
+    "stop": {
+      "iterations": 300,
+      "targetScore": 0
+    },
+    "objective": "minimise",
+    "configHash": "sha256:340d79810e7989446ae97b1733751aa474aa1baa4f499daf2ab1c1c2e764e83b"
+  },
+  "metrics": {
+    "evaluationsMedian": {
+      "value": 385,
+      "tolerance": {
+        "relative": 0.1
+      },
+      "direction": "lowerIsBetter"
+    },
+    "medianScore": {
+      "value": 0,
+      "tolerance": {
+        "relative": 0.05
+      },
+      "direction": "lowerIsBetter"
+    },
+    "successRate": {
+      "value": 0.76,
+      "tolerance": {
+        "absolute": 0.05
+      },
+      "direction": "higherIsBetter"
+    }
+  }
+}

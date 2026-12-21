@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "name": "incremental-annealing-rugged-line",
+  "createdUtc": "2026-12-21T01:24:54.0944564+00:00",
+  "environment": {
+    "mountaineerVersion": "0.1.0",
+    "runtime": ".NET 10.0",
+    "os": "linux-x64"
+  },
+  "trial": {
+    "runs": 100,
+    "seeds": {
+      "kind": "sequential",
+      "start": 1
+    },
+    "stop": {
+      "iterations": 1500,
+      "targetScore": 0
+    },
+    "objective": "minimise",
+    "configHash": "sha256:c6b07487cc3664f1cd3aa23dd2794727fe6c126015d8edd6e72f054c0e6a0c0c"
+  },
+  "metrics": {
+    "medianIterationsToConverge": {
+      "value": 1066,
+      "tolerance": {
+        "relative": 0.15
+      },
+      "direction": "lowerIsBetter"
+    },
+    "successRate": {
+      "value": 0.84,
+      "tolerance": {
+        "absolute": 0.05
+      },
+      "direction": "higherIsBetter"
+    }
+  }
+}

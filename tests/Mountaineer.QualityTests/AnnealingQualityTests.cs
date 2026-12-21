@@ -69,23 +69,3 @@ public class AnnealingQualityTests
             .MatchBaseline("restart-rugged-line");
     }
 }
-
-/// <summary>
-/// Minimise a rugged function on the integers −500..500: a bowl centred at 137 with a ripple that
-/// creates a local minimum every 10 steps. The optimum, 0, is at x = 137.
-/// </summary>
-public struct RuggedLine : IRandomisable<int>
-{
-    public readonly double Evaluate(in int x)
-    {
-        var d = x - 137;
-        return Math.Abs(d) + (10 * (Math.Abs(d) % 10 == 0 ? 0 : 1));
-    }
-
-    public readonly void Neighbour(in int current, ref int candidate, ref Rng rng) =>
-        candidate = Math.Clamp(current + rng.NextInt(-3, 4), -500, 500);
-
-    public readonly void Copy(in int source, ref int destination) => destination = source;
-
-    public readonly void Randomise(ref int state, ref Rng rng) => state = rng.NextInt(-500, 501);
-}

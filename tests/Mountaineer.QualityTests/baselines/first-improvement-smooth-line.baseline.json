@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "name": "first-improvement-smooth-line",
+  "createdUtc": "2026-12-21T01:24:54.0822655+00:00",
+  "environment": {
+    "mountaineerVersion": "0.1.0",
+    "runtime": ".NET 10.0",
+    "os": "linux-x64"
+  },
+  "trial": {
+    "runs": 100,
+    "seeds": {
+      "kind": "sequential",
+      "start": 1
+    },
+    "stop": {
+      "iterations": 520,
+      "targetScore": 0
+    },
+    "objective": "minimise",
+    "configHash": "sha256:8f62951596803a96e144ba6eacfe8265cbca0ef745ed353845cdeda010a14b35"
+  },
+  "metrics": {
+    "evaluationsMedian": {
+      "value": 295,
+      "tolerance": {
+        "relative": 0.1
+      },
+      "direction": "lowerIsBetter"
+    },
+    "medianScore": {
+      "value": 0,
+      "tolerance": {
+        "relative": 0.05
+      },
+      "direction": "lowerIsBetter"
+    },
+    "successRate": {
+      "value": 0.78,
+      "tolerance": {
+        "absolute": 0.05
+      },
+      "direction": "higherIsBetter"
+    }
+  }
+}
