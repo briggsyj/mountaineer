@@ -137,7 +137,8 @@ var result = await Trial
     {
         var problem = new Distance();
         var state = 0;
-        return SimulatedAnnealing.Run(ref problem, ref state, new AnnealingOptions { Seed = ctx.Seed, Stop = ctx.Stop });
+        var options = new AnnealingOptions { Seed = ctx.Seed, Stop = ctx.Stop };
+        return SimulatedAnnealing.Run(ref problem, ref state, options);
     })
     .Runs(100)
     .StopAfter(iterations: 20_000)
