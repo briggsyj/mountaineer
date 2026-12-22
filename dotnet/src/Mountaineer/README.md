@@ -37,9 +37,9 @@ Hill climbing works the same way, through `HillClimbing`.
 
 ## More
 
-- [Guide and full feature list](https://github.com/briggsyj/mountaineer#readme)
+- [Documentation](https://briggsyj.github.io/mountaineer/)
 - [Samples](https://github.com/briggsyj/mountaineer/tree/main/dotnet/samples)
-- [Mountaineer.Testing](https://github.com/briggsyj/mountaineer/blob/main/dotnet/src/Mountaineer.Testing/README.md): statistical assertions and regression baselines for stochastic optimisers.
+- [Mountaineer.Testing](https://briggsyj.github.io/mountaineer/testing/): statistical assertions and regression baselines for stochastic optimisers.
 - [Release notes](https://github.com/briggsyj/mountaineer/releases)
 
 Mountaineer is pre-1.0, so the API may change between minor versions.

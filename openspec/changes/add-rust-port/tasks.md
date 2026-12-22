@@ -43,7 +43,7 @@
 - [ ] 6.1 Declare `LGPL-3.0-only WITH LGPL-3.0-linking-exception` in the manifests, ship the licence and exception texts with each crate, and explain the difference from .NET in the readmes and `CONTRIBUTING.md`; verify the packaged crates contain them
 - [ ] 6.2 Pack the crates in the Release workflow, handle pre-release suffixes and attach the `.crate` files; verify with a dry run on a branch
 - [ ] 6.3 Add opt-in crates.io trusted publishing and document it in `docs/releasing.md`; verify the job is skipped while its variable is unset
-- [ ] 6.4 Split the root `README.md` into a language-neutral overview with .NET and Rust guides; verify every link resolves
+- [ ] 6.4 Make the root `README.md` and the documentation site (`docs/`) cover both languages, with .NET and Rust guides; verify every link resolves
 
 ## Workflow follow-up
 

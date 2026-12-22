@@ -1,0 +1,92 @@
+# Documentation site. Preview with `zensical serve`; see CONTRIBUTING.md.
+[project]
+site_name = "Mountaineer"
+site_url = "https://briggsyj.github.io/mountaineer/"
+site_description = "Fast, zero-allocation hill climbing and simulated annealing for .NET"
+copyright = "Copyright &copy; 2026 Mountaineer contributors. Licensed under LGPL-3.0-only."
+repo_url = "https://github.com/briggsyj/mountaineer"
+repo_name = "briggsyj/mountaineer"
+edit_uri = "edit/main/docs/"
+# Release notes are the bodies of the GitHub releases, which the site links to instead.
+exclude_docs = """
+/releases/
+"""
+nav = [
+  { "Home" = "index.md" },
+  { "Get started" = [
+    { "Installation" = "getting-started/installation.md" },
+    { "Quick start" = "getting-started/quick-start.md" },
+  ] },
+  { "Guide" = [
+    { "Defining a problem" = "guide/problems.md" },
+    { "Hill climbing" = "guide/hill-climbing.md" },
+    { "Simulated annealing" = "guide/simulated-annealing.md" },
+    { "Stopping and results" = "guide/stopping.md" },
+    { "Repeatable runs" = "guide/repeatability.md" },
+    { "Observing progress" = "guide/observers.md" },
+    { "Delta evaluation" = "guide/delta-evaluation.md" },
+    { "Static problems" = "guide/static-problems.md" },
+    { "Performance" = "guide/performance.md" },
+  ] },
+  { "Testing" = [
+    { "Running trials" = "testing/index.md" },
+    { "Assertions" = "testing/assertions.md" },
+    { "Baselines" = "testing/baselines.md" },
+  ] },
+  { "Project" = [
+    { "Specs and roadmap" = "project/specs.md" },
+    { "Versioning and releases" = "releasing.md" },
+    { "API design research" = "research/api-design.md" },
+    { "Release notes" = "https://github.com/briggsyj/mountaineer/releases" },
+    { "Contributing" = "https://github.com/briggsyj/mountaineer/blob/main/CONTRIBUTING.md" },
+  ] },
+]
+
+[project.theme]
+language = "en"
+logo = "assets/logo.svg"
+favicon = "assets/logo.svg"
+features = [
+  "content.action.edit",
+  "content.code.copy",
+  "content.tabs.link",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.tabs",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.superfences = {}
+pymdownx.tabbed.alternate_style = true

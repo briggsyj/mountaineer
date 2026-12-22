@@ -128,12 +128,27 @@ jobs:
           node-version: 22
       - run: npx --yes @fission-ai/openspec@2.4.1 validate --all --strict --no-interactive
 
+  # Publishing is a separate workflow (docs.yml), so a Pages problem cannot fail CI or block a release.
+  docs:
+    name: Build documentation site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements-docs.txt
+      - run: zensical build --clean --strict
+
   # One check to require in branch protection, so adding or renaming a job above does not need
   # a settings change.
   ci-passed:
     name: CI passed
     if: always()
-    needs: [build-test, quality, pack, specs]
+    needs: [build-test, quality, pack, specs, docs]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
