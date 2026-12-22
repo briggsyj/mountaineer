@@ -77,6 +77,12 @@ The hash covers JSON text that .NET's serialiser produces, including its number 
 
 `mountaineer` has none. `mountaineer-testing` needs JSON and SHA-256, which Rust's standard library lacks, so it uses `serde`, `serde_json` and `sha2` (all MIT or Apache-2.0). `AGENTS.md` currently bans third-party runtime dependencies in both packages, so its wording changes to allow these for the Rust testing crate only. It is a dev-dependency for its users, so nothing reaches their shipped binaries. *Alternative considered:* hand-written JSON and SHA-256. Rejected: more code to get wrong for no gain to users.
 
+### Licence
+
+Both crates are `LGPL-3.0-only WITH LGPL-3.0-linking-exception` (John, 2026-12-22). Rust links statically, and section 4 of the plain LGPL would then ask a closed-source application to supply what is needed to relink it with a modified Mountaineer. The exception waives that duty and keeps copyleft on Mountaineer itself, which is the aim the project already states. The .NET packages stay `LGPL-3.0-only`. *Alternatives considered:* `MPL-2.0`, rejected because it gives the two languages unrelated licences; plain LGPL, rejected because of the relinking duty.
+
+The exception's text ships with each crate, and contributions to `rust/` are made under the same expression.
+
 ### Testing the Rust rules
 
 | Rule | How it is tested |
@@ -94,7 +100,6 @@ Registries cannot be updated atomically. The workflow packs and checks everythin
 
 ## Risks / Trade-offs
 
-- **[LGPL and static linking]** Rust links statically. `LGPL-3.0-only` section 4 then asks a closed-source application to provide what is needed to relink it with a modified Mountaineer, which contradicts the README's promise of easy closed-source use. → Settle the licence before publishing. Options: add the SPDX `LGPL-3.0-linking-exception` (`LGPL-3.0-only WITH LGPL-3.0-linking-exception`), which waives that duty but keeps copyleft on Mountaineer itself; use `MPL-2.0` for the crates; or keep the plain LGPL and document the duty. This does not affect the code. Not legal advice.
 - **[Every behaviour change costs twice]** → Accepted as the price of parity. The vectors make it obvious when the second half is missing.
 - **[Lockstep produces empty releases]** A version may contain no changes for one language. → Say so in the release notes.
 - **[Crate names]** `mountaineer` and `mountaineer-testing` were free on crates.io on 2026-12-22, but names cannot be reserved without publishing. → Recheck before the first release.

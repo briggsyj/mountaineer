@@ -30,4 +30,4 @@ None. `core` and `testing` stay as they are and also apply to Rust, except where
 - **Code:** new `rust/` workspace and `conformance/` folder. The .NET quality tests read baselines from the new folder.
 - **CI and releases:** new jobs in `ci.yml` and `release.yml`. A Rust failure blocks a .NET release, and the other way round, which is the point of lockstep.
 - **Maintenance:** a change to algorithm behaviour has to land in both languages in one pull request.
-- **Licence:** `LGPL-3.0-only` puts extra duties on closed-source applications that link statically, which is how Rust crates are used. This must be settled before the crates are published (see design.md, Risks).
+- **Licence:** the crates are `LGPL-3.0-only WITH LGPL-3.0-linking-exception`, so closed-source applications can link them statically without extra duties. The .NET packages stay `LGPL-3.0-only`.

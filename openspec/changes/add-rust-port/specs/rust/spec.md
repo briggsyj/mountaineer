@@ -92,8 +92,8 @@ The crates SHALL declare a minimum supported Rust version and CI SHALL build and
 
 ### Requirement: Crate metadata
 
-Each crate SHALL declare its licence as an SPDX expression, link to the repository and include its own readme.
+Each crate SHALL be licensed `LGPL-3.0-only WITH LGPL-3.0-linking-exception`, declare that SPDX expression, and include the licence and exception texts, a repository link and its own readme.
 
 #### Scenario: Packaged crate
 - **WHEN** a crate is packaged
-- **THEN** the package contains a readme, a licence expression and the shared version
+- **THEN** the package contains a readme, the licence and exception texts, that licence expression and the shared version
