@@ -8,7 +8,7 @@ Why this change exists is in [proposal.md](../../changes/archive/2026-12-18-add-
 
 An optional second way to define a problem in [Mountaineer core](../core/design.md), using C# static abstract interface members. The problem is a type, not an instance, so there is nothing to construct or pass around, and the JIT can call every member directly.
 
-**Status:** implemented (`src/Mountaineer/StaticProblems.cs` and `src/Mountaineer/Static/`). John asked for all specs to be implemented, so this change was brought forward from “after v1”. The instance-based `IProblem<TState>` stays the primary API.
+**Status:** implemented (`dotnet/src/Mountaineer/StaticProblems.cs` and `dotnet/src/Mountaineer/Static/`). John asked for all specs to be implemented, so this change was brought forward from “after v1”. The instance-based `IProblem<TState>` stays the primary API.
 
 ## Why
 
@@ -61,7 +61,7 @@ Internally, a zero-size adapter struct implements `IProblem<TState>` by forwardi
 
 Resolved during implementation (December 2026):
 
-- [x] Is the adapter approach fast enough, or do algorithms need dedicated static overloads? **The adapter is enough.** `benchmarks/Mountaineer.Benchmarks` (`StaticApiBenchmark`, .NET 10) measured simulated annealing on 8-D Rastrigin at 32.08 ms through the instance API and 31.98 ms through the static adapter, both with 0 B allocated: no measurable difference. Tests also show both APIs give identical results for every algorithm.
+- [x] Is the adapter approach fast enough, or do algorithms need dedicated static overloads? **The adapter is enough.** `dotnet/benchmarks/Mountaineer.Benchmarks` (`StaticApiBenchmark`, .NET 10) measured simulated annealing on 8-D Rastrigin at 32.08 ms through the instance API and 31.98 ms through the static adapter, both with 0 B allocated: no measurable difference. Tests also show both APIs give identical results for every algorithm.
 - [x] Is this worth shipping at all if most real problems carry data? **Shipped, as a secondary API.** It costs four small internal adapters and thin overloads, and the instance API stays primary. The interface docs and README direct problems with data to the instance API.
 
 ## Implementation notes

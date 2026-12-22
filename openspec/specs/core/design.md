@@ -8,9 +8,9 @@ The normative requirements are in [spec.md](spec.md). This document holds the de
 
 Mountaineer is a NuGet package for hill climbing and simulated annealing in .NET. It gives users a wide range of configuration while steering them towards memory-efficient data: problem definitions, search state and plug-in behaviour are all value types (`struct`s), so a search reads from the stack or inline memory instead of chasing heap references, and never boxes.
 
-**Status:** implemented in `src/Mountaineer` (v0.1.0, not yet published). Decisions taken during implementation are listed under [Implementation decisions](#implementation-decisions).
+**Status:** implemented in `dotnet/src/Mountaineer` (v0.1.0, not yet published). Decisions taken during implementation are listed under [Implementation decisions](#implementation-decisions).
 
-**Package:** `Mountaineer`, licensed `LGPL-3.0-only` (`PackageLicenseExpression` in `Directory.Build.props`).
+**Package:** `Mountaineer`, licensed `LGPL-3.0-only` (`PackageLicenseExpression` in `dotnet/Directory.Build.props`).
 
 **Related specs:**
 
@@ -164,10 +164,10 @@ Measured with BenchmarkDotNet against a conventional implementation (delegates, 
 
 | Project | Purpose |
 | --- | --- |
-| `src/Mountaineer` | The library. |
-| `tests/Mountaineer.Tests` | Unit tests, including zero-allocation assertions. Randomised tests use fixed seeds. |
-| `samples/` | Rastrigin (inline-array state) and travelling salesman (buffer state). |
-| `benchmarks/` | BenchmarkDotNet suite, including the conventional baseline. Not shipped. |
+| `dotnet/src/Mountaineer` | The library. |
+| `dotnet/tests/Mountaineer.Tests` | Unit tests, including zero-allocation assertions. Randomised tests use fixed seeds. |
+| `dotnet/samples/` | Rastrigin (inline-array state) and travelling salesman (buffer state). |
+| `dotnet/benchmarks/` | BenchmarkDotNet suite, including the conventional baseline. Not shipped. |
 
 Target frameworks: .NET 8 (LTS) and .NET 10.
 
@@ -216,7 +216,7 @@ Choices the spec left open, taken while building v0.1.0:
 
 ### Performance target: not yet met
 
-The zero-allocation target is met and tested for every algorithm. The 2× speed target is **not** met. BenchmarkDotNet (`benchmarks/Mountaineer.Benchmarks`, .NET 10, 4-core Linux container, 200,000 iterations) measured Mountaineer against a conventional annealer (delegates, class state, `System.Random`):
+The zero-allocation target is met and tested for every algorithm. The 2× speed target is **not** met. BenchmarkDotNet (`dotnet/benchmarks/Mountaineer.Benchmarks`, .NET 10, 4-core Linux container, 200,000 iterations) measured Mountaineer against a conventional annealer (delegates, class state, `System.Random`):
 
 | Problem | Conventional | Mountaineer | Speed-up |
 | --- | --- | --- | --- |

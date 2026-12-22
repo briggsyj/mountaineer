@@ -1,10 +1,14 @@
 # Releasing
 
-Releases are cut by CI from `main`. Nobody pushes tags by hand. The version in [`Directory.Build.props`](../Directory.Build.props) is the single source of truth.
+Releases are cut by CI from `main`. Nobody pushes tags by hand. The [`VERSION`](../VERSION) file at the root is the single source of truth.
 
 ## Versions
 
 Mountaineer follows [Semantic Versioning 2.0](https://semver.org/).
+
+Every language's packages are released together, in lockstep: one version, one `v<version>` tag and one GitHub release holding all of them. A release goes out only when CI passes for every language. A version can therefore contain no changes for one language; say so in the release notes. A breaking change in any language counts as breaking for the shared version.
+
+.NET reads `VERSION` through [`dotnet/Directory.Build.props`](../dotnet/Directory.Build.props), so nothing else needs editing.
 
 | Kind | Example | GitHub release |
 | --- | --- | --- |
@@ -16,15 +20,15 @@ Use `alpha` for incomplete features, `beta` once the API is settled, and `rc` fo
 
 ## Cutting a stable release
 
-1. In one pull request, set `<Version>` in `Directory.Build.props` to the new version and add `docs/releases/v<version>.md`. CI fails if a stable version has no notes file.
+1. In one pull request, set `VERSION` to the new version and add `docs/releases/v<version>.md`. CI fails if a stable version has no notes file.
 2. Merge it. Once every CI job passes on `main`, CI runs the Release workflow, which tags `v<version>`, packs both packages, attests them and creates the GitHub release with the `.nupkg` and `.snupkg` files attached.
 
 ## Cutting a pre-release
 
 Either way, the pre-release is built from a `main` commit that passed CI.
 
-- **From the Actions tab (no pull request needed):** run the **Release** workflow on `main` and enter a suffix such as `rc.1`. It releases `<Version>-rc.1`, where `<Version>` is the next stable version already in `Directory.Build.props`. Run it again with `rc.2` after more fixes land.
-- **From a version bump:** set `<Version>` to, for example, `1.0.0-rc.1` and merge. Use this when the pre-release needs its own notes file.
+- **From the Actions tab (no pull request needed):** run the **Release** workflow on `main` and enter a suffix such as `rc.1`. It releases `<version>-rc.1`, where `<version>` is the next stable version already in `VERSION`. Run it again with `rc.2` after more fixes land.
+- **From a version bump:** set `VERSION` to, for example, `1.0.0-rc.1` and merge. Use this when the pre-release needs its own notes file.
 
 When the last pre-release is good, cut the stable release as above.
 

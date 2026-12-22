@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`Mountaineer.Testing` is a companion NuGet package for writing unit tests about how well a stochastic optimiser performs: a statistical runner with quality assertions, and regression baselines checked in CI. Status: implemented in `src/Mountaineer.Testing`, except the optional xUnit and NUnit adapters. Benchmark problem suites are out of scope. Design detail, API sketches and open questions are in [design.md](design.md).
+`Mountaineer.Testing` is a companion NuGet package for writing unit tests about how well a stochastic optimiser performs: a statistical runner with quality assertions, and regression baselines checked in CI. Status: implemented in `dotnet/src/Mountaineer.Testing`, except the optional xUnit and NUnit adapters. Benchmark problem suites are out of scope. Design detail, API sketches and open questions are in [design.md](design.md).
 
 ## Requirements
 

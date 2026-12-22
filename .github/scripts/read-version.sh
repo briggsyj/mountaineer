@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Prints the package version from Directory.Build.props, the single source of truth for releases.
+# Prints the version from the VERSION file, the single source of truth for every language's
+# packages.
 set -euo pipefail
 
-version=$(grep -oP '(?<=<Version>)[^<]+' "${1:-Directory.Build.props}" | head -n 1)
+file=${1:-VERSION}
+version=$(tr -d '[:space:]' < "$file")
 if [ -z "$version" ]; then
-  echo "::error::No <Version> in Directory.Build.props" >&2
+  echo "::error::$file is empty" >&2
   exit 1
 fi
 echo "$version"

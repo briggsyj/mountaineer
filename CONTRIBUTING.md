@@ -25,7 +25,7 @@ To propose a change to behaviour:
 1. Fork the repo and create a branch from `main`.
 2. Keep each pull request focused on one change.
 3. Add or update tests for any behaviour change.
-4. Run `dotnet build` and `dotnet test` locally before pushing. If you change algorithm behaviour, also run `dotnet test tests/Mountaineer.QualityTests` and commit any intended baseline changes.
+4. For .NET changes, run `dotnet build` and `dotnet test` in `dotnet/` before pushing. If you change algorithm behaviour, also run `dotnet test tests/Mountaineer.QualityTests` and commit any intended baseline changes.
 5. Update docs and specs if your change affects them, and run `openspec validate --all --strict`.
 6. Fill in the pull request template.
 
@@ -39,7 +39,7 @@ Review comments use [Conventional Comments](https://conventionalcomments.org/) (
 
 ## Releasing
 
-Releases are cut by CI from `main`: bump `<Version>` in [`Directory.Build.props`](Directory.Build.props) and add release notes, or run the Release workflow by hand for a pre-release. See [docs/releasing.md](docs/releasing.md).
+Releases are cut by CI from `main`: bump the number in [`VERSION`](VERSION), which every language shares, and add release notes, or run the Release workflow by hand for a pre-release. See [docs/releasing.md](docs/releasing.md).
 
 ## Code of Conduct
 

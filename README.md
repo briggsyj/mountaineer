@@ -18,7 +18,7 @@
 
 </div>
 
-Problems, states, cooling schedules and observers are all `struct`s supplied through generic type parameters, so the JIT specialises and inlines each combination. A search never boxes and allocates nothing per iteration. A companion package, [Mountaineer.Testing](src/Mountaineer.Testing/README.md), tests stochastic optimisers properly.
+Problems, states, cooling schedules and observers are all `struct`s supplied through generic type parameters, so the JIT specialises and inlines each combination. A search never boxes and allocates nothing per iteration. A companion package, [Mountaineer.Testing](dotnet/src/Mountaineer.Testing/README.md), tests stochastic optimisers properly.
 
 > [!NOTE]
 > Mountaineer is pre-1.0. The API may change between minor versions, and packages are published as [GitHub releases](https://github.com/briggsyj/mountaineer/releases) only, not yet on NuGet.
@@ -103,7 +103,7 @@ Hill climbing works the same way. Some variants need more from the problem:
 | `RandomRestart` | `IRandomisable<TState>` |
 | `RandomRestartSteepestAscent` | Both of the above |
 
-See [`samples/`](samples) for complete programs: Rastrigin (inline-array state) and the travelling salesman (buffer state with 2-opt delta evaluation).
+See [`dotnet/samples/`](dotnet/samples) for complete programs: Rastrigin (inline-array state) and the travelling salesman (buffer state with 2-opt delta evaluation).
 
 ## Guide
 
@@ -151,13 +151,13 @@ result.Should()
     .MatchBaseline("distance-annealing");    // committed JSON baseline in baselines/
 ```
 
-Rewrite baselines deliberately with `MOUNTAINEER_UPDATE_BASELINES=1` (or a pattern such as `route-*`). CI never rewrites them. See the [package README](src/Mountaineer.Testing/README.md) for details.
+Rewrite baselines deliberately with `MOUNTAINEER_UPDATE_BASELINES=1` (or a pattern such as `route-*`). CI never rewrites them. See the [package README](dotnet/src/Mountaineer.Testing/README.md) for details.
 
 ## Documentation
 
 - [Specs](openspec/specs): the agreed behaviour of each capability, managed with [OpenSpec](https://github.com/Fission-AI/OpenSpec).
 - [Release notes](https://github.com/briggsyj/mountaineer/releases) and the [release process](docs/releasing.md).
-- [Samples](samples) and [benchmarks](benchmarks).
+- [Samples](dotnet/samples) and [benchmarks](dotnet/benchmarks).
 
 ## Versioning
 
@@ -165,9 +165,18 @@ Mountaineer follows [Semantic Versioning](https://semver.org/). Pre-releases car
 
 ## Building from source
 
-Install the .NET 8 and .NET 10 SDKs, then:
+The repository is laid out for more than one language. Specs, docs and the version are shared; each language's code has its own folder.
+
+| Path | Contents |
+| --- | --- |
+| [`dotnet/`](dotnet) | The .NET packages, tests, benchmarks and samples. |
+| [`openspec/`](openspec) | The specs every implementation follows. A [Rust port](openspec/changes/add-rust-port/proposal.md) is proposed there. |
+| [`VERSION`](VERSION) | The one version number all packages are released under. |
+
+To build the .NET packages, install the .NET 8 and .NET 10 SDKs, then:
 
 ```bash
+cd dotnet
 dotnet build
 dotnet test --filter "Category!=Quality"       # unit tests, net8.0 and net10.0
 dotnet test tests/Mountaineer.QualityTests      # quality and baseline tests

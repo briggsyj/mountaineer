@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that a version is SemVer 2.0 and, for a stable version, that its release notes exist.
-# Usage: check-version.sh [version]. Without an argument, reads Directory.Build.props.
+# Usage: check-version.sh [version]. Without an argument, reads VERSION.
 set -euo pipefail
 
 version=${1:-$(bash "$(dirname "$0")/read-version.sh")}

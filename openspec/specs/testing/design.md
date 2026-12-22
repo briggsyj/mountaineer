@@ -17,7 +17,7 @@ It has two parts:
 
 Optional extras for xUnit and NUnit are a nice-to-have, covered only where they make parts 1 and 2 easier to use.
 
-**Status:** implemented in `src/Mountaineer.Testing` (v0.1.0, not yet published). The optional xUnit and NUnit adapters are not built yet. Decisions taken during implementation are under [Implementation decisions](#implementation-decisions).
+**Status:** implemented in `dotnet/src/Mountaineer.Testing` (v0.1.0, not yet published). The optional xUnit and NUnit adapters are not built yet. Decisions taken during implementation are under [Implementation decisions](#implementation-decisions).
 
 **Out of scope:** a built-in suite of benchmark problems (such as Rastrigin or TSP instances). Users bring their own problems.
 
@@ -267,4 +267,4 @@ Resolved with a default during implementation (December 2026). Each can be revis
 | Environment | `runtime` is `.NET <major>.<minor>`; `os` is a portable `linux-x64` style identifier, so distro-specific runtime identifiers still match. |
 | Baseline folder | `baselines/` next to the test project. The project is found from the calling test's source file (`[CallerFilePath]`) when that file exists, otherwise by walking up from the test assembly to the project file. Override with `b.InFolder(...)`, `Baselines.Folder` or `MOUNTAINEER_BASELINE_DIR`. |
 | Adapters | `Mountaineer.Testing.Xunit` and `.NUnit` are optional (MAY) and not built in this change. The core package covers parts 1 and 2 on its own; adapters can follow as a separate OpenSpec change. |
-| Dogfooding | `tests/Mountaineer.QualityTests` uses this package to guard the core algorithms, with committed baselines and a separate `quality` CI job. |
+| Dogfooding | `dotnet/tests/Mountaineer.QualityTests` uses this package to guard the core algorithms, with committed baselines and a separate `quality` CI job. |
