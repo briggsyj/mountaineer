@@ -1,12 +1,22 @@
+# Each language and tool gets an entry when its manifest lands: an entry whose directory has no
+# manifest makes every Dependabot run for it fail.
 version: 2
 updates:
+  # The packages have no third-party dependencies, so this covers tests, benchmarks and samples.
+  # Minor and patch updates share one pull request. Each major update gets its own, so one that
+  # needs code changes does not hold up the rest.
   - package-ecosystem: nuget
     directory: /dotnet
     schedule:
       interval: weekly
+    # Leave time for a broken or malicious release to be withdrawn. Security updates ignore this.
+    cooldown:
+      default-days: 7
     groups:
-      test-and-tooling:
+      nuget-minor-and-patch:
         patterns: ["*"]
+        update-types: [minor, patch]
+
   # Zensical, which builds the documentation site.
   - package-ecosystem: pip
     directory: /
@@ -14,11 +24,15 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-  # One pull request a week for all action updates, rather than one per action.
+
+  # One pull request a week for all action updates, majors included: actions are pinned to major
+  # versions, so nearly every update is a major one.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns: ["*"]
