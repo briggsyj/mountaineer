@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The `Mountaineer` NuGet package provides hill climbing and simulated annealing for .NET. Problem definitions, search state and plug-in behaviour are value types, so a search never boxes and allocates nothing per iteration. Status: implemented in `src/Mountaineer`; the 2× performance target is not yet met (see design.md). Design detail, API sketches and open questions are in [design.md](design.md).
+The `Mountaineer` NuGet package provides hill climbing and simulated annealing for .NET. Problem definitions, search state and plug-in behaviour are value types, so a search never boxes and allocates nothing per iteration. Status: implemented in `dotnet/src/Mountaineer`; the 2× performance target is not yet met (see design.md). Design detail, API sketches and open questions are in [design.md](design.md).
 
 ## Requirements
 

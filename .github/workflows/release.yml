@@ -2,12 +2,13 @@ name: Release
 
 # Cuts a GitHub release from main once CI has passed. See docs/releasing.md.
 #
-# - Stable or pre-release from a version bump: change <Version> in Directory.Build.props
-#   (for example 1.0.0 or 1.0.0-rc.1) and merge. CI calls this workflow after every job passes
-#   on a push to main.
+# - Stable or pre-release from a version bump: change the VERSION file (for example to
+#   1.0.0 or 1.0.0-rc.1) and merge. CI calls this workflow after every job passes on a push to
+#   main.
 # - Pre-release without a version bump: run this workflow by hand on main with a suffix such as
-#   beta.1. It releases <Version>-beta.1 from the latest main commit, once CI has passed on it.
+#   beta.1. It releases <VERSION>-beta.1 from the latest main commit, once CI has passed on it.
 #
+# One version and one tag cover every language: a release ships all of their packages or none.
 # Each version is released once. A version with a suffix is marked as a pre-release. Both
 # triggers only ever build a commit already on main, never code from a pull request.
 on:
@@ -15,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       prerelease:
-        description: Pre-release suffix, such as alpha.1, beta.1 or rc.1. Leave empty to release the version in Directory.Build.props.
+        description: Pre-release suffix, such as alpha.1, beta.1 or rc.1. Leave empty to release the version in the VERSION file.
         required: false
         type: string
 
@@ -67,13 +68,13 @@ jobs:
           version=$(bash .github/scripts/read-version.sh)
           if [ -n "$SUFFIX" ]; then
             if [[ "$version" == *-* ]]; then
-              echo "::error::Directory.Build.props already has a pre-release version ($version); leave the suffix empty"
+              echo "::error::VERSION already has a pre-release version ($version); leave the suffix empty"
               exit 1
             fi
             # The pre-release must lead up to an unreleased version: 0.1.0-rc.1 after 0.1.0
             # would sort below the release it claims to precede.
             if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
-              echo "::error::v$version is already released; bump <Version> to the next version first"
+              echo "::error::v$version is already released; bump VERSION to the next version first"
               exit 1
             fi
             version="$version-$SUFFIX"
@@ -122,14 +123,14 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          global-json-file: global.json
+          global-json-file: dotnet/global.json
           dotnet-version: 8.0.x
 
       - name: Pack
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          dotnet pack -c Release -o artifacts -p:Version="$VERSION"
+          (cd dotnet && dotnet pack -c Release -o ../artifacts -p:Version="$VERSION")
           bash .github/scripts/check-package.sh artifacts/*.nupkg
 
       # Signed SLSA build provenance, so users can check a package came from this workflow.

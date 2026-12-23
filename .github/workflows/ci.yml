@@ -22,9 +22,13 @@ env:
 
 jobs:
   build-test:
-    name: Build and test (${{ matrix.os }})
+    name: .NET build and test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    # Run from dotnet/, so the SDK pinned in dotnet/global.json is the one used.
+    defaults:
+      run:
+        working-directory: dotnet
     strategy:
       fail-fast: false
       matrix:
@@ -35,7 +39,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
-          global-json-file: global.json
+          global-json-file: dotnet/global.json
           dotnet-version: 8.0.x
       - run: dotnet restore
       - run: dotnet build --no-restore -c Release
@@ -48,14 +52,17 @@ jobs:
         if: always()
         with:
           name: test-results-${{ matrix.os }}
-          path: TestResults
+          path: dotnet/TestResults
           if-no-files-found: ignore
 
   quality:
-    name: Quality and baseline tests
+    name: .NET quality and baseline tests
     # One fixed OS and runtime, so results are comparable with the committed baselines.
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: dotnet
     env:
       MOUNTAINEER_ARTIFACT_DIR: ${{ github.workspace }}/baseline-proposals
     steps:
@@ -64,7 +71,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
-          global-json-file: global.json
+          global-json-file: dotnet/global.json
           dotnet-version: 8.0.x
       - run: dotnet test tests/Mountaineer.QualityTests -c Release --filter "Category=Quality" --blame-hang-timeout 5m
       - uses: actions/upload-artifact@v7
@@ -75,7 +82,7 @@ jobs:
           if-no-files-found: ignore
 
   pack:
-    name: Pack and check packages
+    name: .NET pack and check packages
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -84,20 +91,21 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
-          global-json-file: global.json
+          global-json-file: dotnet/global.json
           dotnet-version: 8.0.x
       - name: Check version and release notes
         run: bash .github/scripts/check-version.sh
       # CI packages get a -ci.<run> suffix, so they can never be mistaken for a release.
       - name: Pack
+        working-directory: dotnet
         run: |
-          version=$(bash .github/scripts/read-version.sh)
+          version=$(bash ../.github/scripts/read-version.sh ../VERSION)
           if [[ "$version" == *-* ]]; then
             version="$version.ci.$GITHUB_RUN_NUMBER"
           else
             version="$version-ci.$GITHUB_RUN_NUMBER"
           fi
-          dotnet pack -c Release -o artifacts -p:Version="$version"
+          dotnet pack -c Release -o ../artifacts -p:Version="$version"
       - name: Check licence, target frameworks and readme
         run: bash .github/scripts/check-package.sh artifacts/*.nupkg
       - uses: actions/upload-artifact@v7
@@ -134,8 +142,8 @@ jobs:
         run: exit 1
       - run: echo "All CI jobs passed."
 
-  # Releases the version in Directory.Build.props if it is not tagged yet. Only on pushes to
-  # main, so a pull request never runs release code with write permissions.
+  # Releases the version in VERSION if it is not tagged yet. Only on pushes to main, so a pull
+  # request never runs release code with write permissions.
   release:
     name: Release
     needs: ci-passed

@@ -8,33 +8,37 @@ Mountaineer is a .NET library for hill climbing and simulated annealing, built o
 
 ## Layout
 
+The repository holds one library for several languages. Each language has its own top-level folder; specs, docs, CI and the version are shared. Only .NET exists today; a Rust port is specified in `openspec/changes/add-rust-port/`.
+
 | Path | What it holds |
 | --- | --- |
-| `src/Mountaineer/` | Core library: `HillClimbing`, `SimulatedAnnealing`, problem interfaces, cooling, stop rules, `Rng`, options, observers. `Static/` holds the static-problem API; `Internal/` the shared search loop. |
-| `src/Mountaineer.Testing/` | Trial runner, statistics, assertions and baselines. |
-| `tests/Mountaineer.Tests/` | Core unit tests, including allocation, compile-time and repeatability tests. |
-| `tests/Mountaineer.Testing.Tests/` | Tests for the Testing package. |
-| `tests/Mountaineer.QualityTests/` | Quality and baseline tests (`Category=Quality`) with baselines in `baselines/`. |
-| `benchmarks/` | BenchmarkDotNet suite. |
-| `samples/` | Runnable examples (Rastrigin, travelling salesman). |
-| `openspec/` | Specs and change proposals (see below). |
+| `dotnet/src/Mountaineer/` | Core library: `HillClimbing`, `SimulatedAnnealing`, problem interfaces, cooling, stop rules, `Rng`, options, observers. `Static/` holds the static-problem API; `Internal/` the shared search loop. |
+| `dotnet/src/Mountaineer.Testing/` | Trial runner, statistics, assertions and baselines. |
+| `dotnet/tests/Mountaineer.Tests/` | Core unit tests, including allocation, compile-time and repeatability tests. |
+| `dotnet/tests/Mountaineer.Testing.Tests/` | Tests for the Testing package. |
+| `dotnet/tests/Mountaineer.QualityTests/` | Quality and baseline tests (`Category=Quality`) with baselines in `baselines/`. |
+| `dotnet/benchmarks/` | BenchmarkDotNet suite. |
+| `dotnet/samples/` | Runnable examples (Rastrigin, travelling salesman). |
+| `openspec/` | Specs and change proposals, shared by every language (see below). |
+| `VERSION` | The one version for every language's packages. |
 | `.agents/skills/` | OpenSpec agent skills. |
 
 ## Build and test
 
-The SDK is pinned in `global.json` (10.0.x). Libraries target `net8.0` and `net10.0`, so install both SDKs.
+Run `dotnet` commands from `dotnet/`, so they pick up the pinned SDK. The SDK is pinned in `dotnet/global.json` (10.0.x). Libraries target `net8.0` and `net10.0`, so install both SDKs.
 
 ```bash
+cd dotnet
 dotnet build
 dotnet test --filter "Category!=Quality"       # unit tests, both target frameworks
 dotnet test tests/Mountaineer.QualityTests      # quality and baseline tests
 dotnet run -c Release --project benchmarks/Mountaineer.Benchmarks -- --filter '*'
-npx --yes @fission-ai/openspec@latest validate --all --strict
+cd .. && npx --yes @fission-ai/openspec@latest validate --all --strict
 ```
 
 - Warnings are errors (`TreatWarningsAsErrors`). Fix the cause; add to `NoWarn` only with a comment saying why.
 - CI runs the unit tests on Linux, Windows and macOS, the quality tests on Linux only, a pack check (version, release notes, package contents), OpenSpec validation and CodeQL. Make all of them pass.
-- Releases are cut by CI from `main`; never push tags. See [docs/releasing.md](docs/releasing.md).
+- Releases are cut by CI from `main`; never push tags. All languages share the version in `VERSION` and are released together; never set a version anywhere else. See [docs/releasing.md](docs/releasing.md).
 - Rewrite a baseline only when a change is meant to alter search quality: set `MOUNTAINEER_UPDATE_BASELINES` to the baseline name (wildcards allowed, `all` for every one), and say why in the pull request.
 - If the official .NET installer is blocked in your environment, install `dotnet-sdk-8.0` and `dotnet-sdk-10.0` from your package manager.
 
@@ -70,7 +74,7 @@ Mountaineer is a library other people will build on, and `Mountaineer.Testing` e
 
 - Every spec requirement has a test, and every scenario in `openspec/specs/*/spec.md` maps to one. Name the spec area in the test class summary (`/// <summary>Spec: stopping rules.</summary>`).
 - Every bug fix lands with a regression test that fails without the fix.
-- Every algorithm and variant has a test in each suite that applies: behaviour (`AlgorithmTests`), repeatability (`RepeatabilityTests`), zero allocation (`AllocationAndCopyTests`) and a quality test with a committed baseline (`tests/Mountaineer.QualityTests`).
+- Every algorithm and variant has a test in each suite that applies: behaviour (`AlgorithmTests`), repeatability (`RepeatabilityTests`), zero allocation (`AllocationAndCopyTests`) and a quality test with a committed baseline (`dotnet/tests/Mountaineer.QualityTests`).
 - Test edge cases on purpose: zero and one iteration, already at the target, NaN and infinite scores, empty or single-element neighbourhoods, both objectives, and the limits of every option.
 - A missing capability is tested as a compile error (`CompileTimeTests`), not as a runtime exception.
 

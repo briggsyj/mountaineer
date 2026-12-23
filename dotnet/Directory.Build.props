@@ -13,8 +13,8 @@
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>https://github.com/briggsyj/mountaineer/releases</PackageReleaseNotes>
-    <!-- The release version. CI and pre-release builds override it with -p:Version; see docs/releasing.md. -->
-    <Version>0.1.0</Version>
+    <!-- The release version, shared by every language. CI and pre-release builds override it with -p:Version; see docs/releasing.md. -->
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../VERSION').Trim())</Version>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
