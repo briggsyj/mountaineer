@@ -1,14 +1,24 @@
+<div align="center">
+
 # Mountaineer
+
+**Fast, zero-allocation hill climbing and simulated annealing for .NET**
 
 [![CI](https://github.com/briggsyj/mountaineer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/briggsyj/mountaineer/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/briggsyj/mountaineer/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/briggsyj/mountaineer/actions/workflows/codeql.yml)
 [![Release](https://img.shields.io/github/v/release/briggsyj/mountaineer?include_prereleases&sort=semver)](https://github.com/briggsyj/mountaineer/releases)
 [![.NET](https://img.shields.io/badge/.NET-8%20%7C%2010-512BD4)](https://dotnet.microsoft.com/)
-[![Licence: LGPL-3.0-only](https://img.shields.io/badge/licence-LGPL--3.0--only-blue)](https://github.com/briggsyj/mountaineer/blob/main/LICENSE)
+[![Licence: LGPL-3.0-only](https://img.shields.io/badge/licence-LGPL--3.0--only-blue)](LICENSE)
 
-Fast, zero-allocation hill climbing and simulated annealing for .NET, with a companion package for testing stochastic optimisers properly.
+[Installation](#installation) ·
+[Quick start](#quick-start) ·
+[Guide](#guide) ·
+[Documentation](#documentation) ·
+[Contributing](#contributing)
 
-Problems, states, cooling schedules and observers are all `struct`s supplied through generic type parameters, so the JIT specialises and inlines each combination. A search never boxes and allocates nothing per iteration.
+</div>
+
+Problems, states, cooling schedules and observers are all `struct`s supplied through generic type parameters, so the JIT specialises and inlines each combination. A search never boxes and allocates nothing per iteration. A companion package, [Mountaineer.Testing](src/Mountaineer.Testing/README.md), tests stochastic optimisers properly.
 
 > [!NOTE]
 > Mountaineer is pre-1.0. The API may change between minor versions, and packages are published as [GitHub releases](https://github.com/briggsyj/mountaineer/releases) only, not yet on NuGet.
@@ -16,24 +26,22 @@ Problems, states, cooling schedules and observers are all `struct`s supplied thr
 ## Features
 
 - **Hill climbing:** first-improvement, stochastic, steepest-ascent and random-restart.
-- **Simulated annealing** with geometric, linear, logarithmic and adaptive cooling. No temperature to tune: the start temperature is estimated from sampled moves.
-- **Delta evaluation** for problems where a move changes a state only a little (about 5× faster on the travelling-salesman sample).
-- **Compile-time capabilities:** an algorithm that needs more from a problem says so in its generic constraints, so a mismatch is a compile error, not a runtime exception.
+- **Simulated annealing:** geometric, linear, logarithmic and adaptive cooling, with the start temperature estimated for you.
+- **Delta evaluation:** score only what a move changes (about 5× faster on the travelling-salesman sample).
+- **Compile-time capabilities:** a mismatch between an algorithm and a problem is a compile error, not a runtime exception.
 - **Repeatable runs:** all randomness comes from a seeded struct `Rng`.
-- **[Mountaineer.Testing](https://github.com/briggsyj/mountaineer/blob/main/src/Mountaineer.Testing/README.md):** run an optimiser many times, assert on confidence bounds and compare against committed baselines in CI.
-
-## Packages
-
-| Package | Purpose |
-| --- | --- |
-| `Mountaineer` | The search algorithms, problem interfaces, cooling schedules, stop rules and `Rng`. |
-| `Mountaineer.Testing` | Statistical trial runner, confidence-bound assertions and regression baselines. Works with any test framework. |
-
-Both target .NET 8 and .NET 10, and have no third-party dependencies.
+- **Statistical testing:** assert on confidence bounds and compare against committed baselines in CI.
 
 ## Installation
 
-Until the packages are on NuGet, download the `.nupkg` files from the [latest release](https://github.com/briggsyj/mountaineer/releases) into a folder, then add that folder as a package source:
+| Package | Purpose |
+| --- | --- |
+| `Mountaineer` | Search algorithms, problem interfaces, cooling schedules, stop rules and `Rng`. |
+| `Mountaineer.Testing` | Statistical trial runner, confidence-bound assertions and regression baselines, for any test framework. |
+
+Both target .NET 8 and .NET 10, and have no third-party dependencies.
+
+Until they are on NuGet, download the `.nupkg` files from the [latest release](https://github.com/briggsyj/mountaineer/releases) into a folder, then add that folder as a package source:
 
 ```bash
 dotnet nuget add source ./packages --name mountaineer-local
@@ -54,7 +62,10 @@ using Mountaineer;
 public struct Distance : IProblem<int>
 {
     public double Evaluate(in int x) => Math.Abs(x - 137);
-    public void Neighbour(in int current, ref int candidate, ref Rng rng) => candidate = current + rng.NextInt(-3, 4);
+
+    public void Neighbour(in int current, ref int candidate, ref Rng rng) =>
+        candidate = current + rng.NextInt(-3, 4);
+
     public void Copy(in int source, ref int destination) => destination = source;
 }
 
@@ -72,15 +83,27 @@ var result = SimulatedAnnealing.Run(ref problem, ref best, new AnnealingOptions
 To choose the schedule and starting temperature yourself:
 
 ```csharp
-var options = new AnnealingOptions { Seed = 42, InitialTemperature = 10, Stop = Stop.After(iterations: 100_000) };
+var options = new AnnealingOptions
+{
+    Seed = 42,
+    InitialTemperature = 10,
+    Stop = Stop.After(iterations: 100_000),
+};
 SimulatedAnnealing.Run(ref problem, ref best, new AdaptiveCooling(targetAcceptance: 0.3), options);
 ```
 
 Schedules describe the shape of the cooling relative to the starting temperature, so the same schedule works whatever the scale of your scores.
 
-Hill climbing works the same way: `HillClimbing.FirstImprovement`, `Stochastic`, `SteepestAscent` (needs `IEnumerableNeighbourhood<TState>`), `RandomRestart` (needs `IRandomisable<TState>`) and `RandomRestartSteepestAscent`.
+Hill climbing works the same way. Some variants need more from the problem:
 
-See [`samples/`](https://github.com/briggsyj/mountaineer/tree/main/samples) for complete programs: Rastrigin (inline-array state) and the travelling salesman (buffer state with 2-opt delta evaluation).
+| `HillClimbing` method | Problem implements |
+| --- | --- |
+| `FirstImprovement`, `Stochastic` | `IProblem<TState>` |
+| `SteepestAscent` | `IEnumerableNeighbourhood<TState>` |
+| `RandomRestart` | `IRandomisable<TState>` |
+| `RandomRestartSteepestAscent` | Both of the above |
+
+See [`samples/`](samples) for complete programs: Rastrigin (inline-array state) and the travelling salesman (buffer state with 2-opt delta evaluation).
 
 ## Guide
 
@@ -114,7 +137,8 @@ var result = await Trial
     {
         var problem = new Distance();
         var state = 0;
-        return SimulatedAnnealing.Run(ref problem, ref state, new AnnealingOptions { Seed = ctx.Seed, Stop = ctx.Stop });
+        var options = new AnnealingOptions { Seed = ctx.Seed, Stop = ctx.Stop };
+        return SimulatedAnnealing.Run(ref problem, ref state, options);
     })
     .Runs(100)
     .StopAfter(iterations: 20_000)
@@ -127,13 +151,13 @@ result.Should()
     .MatchBaseline("distance-annealing");    // committed JSON baseline in baselines/
 ```
 
-Rewrite baselines deliberately with `MOUNTAINEER_UPDATE_BASELINES=1` (or a pattern such as `route-*`). CI never rewrites them. See the [package README](https://github.com/briggsyj/mountaineer/blob/main/src/Mountaineer.Testing/README.md) for details.
+Rewrite baselines deliberately with `MOUNTAINEER_UPDATE_BASELINES=1` (or a pattern such as `route-*`). CI never rewrites them. See the [package README](src/Mountaineer.Testing/README.md) for details.
 
 ## Documentation
 
-- [Specs](https://github.com/briggsyj/mountaineer/tree/main/openspec/specs): the agreed behaviour of each capability, managed with [OpenSpec](https://github.com/Fission-AI/OpenSpec).
-- [Release notes](https://github.com/briggsyj/mountaineer/releases) and the [release process](https://github.com/briggsyj/mountaineer/blob/main/docs/releasing.md).
-- [Samples](https://github.com/briggsyj/mountaineer/tree/main/samples) and [benchmarks](https://github.com/briggsyj/mountaineer/tree/main/benchmarks).
+- [Specs](openspec/specs): the agreed behaviour of each capability, managed with [OpenSpec](https://github.com/Fission-AI/OpenSpec).
+- [Release notes](https://github.com/briggsyj/mountaineer/releases) and the [release process](docs/releasing.md).
+- [Samples](samples) and [benchmarks](benchmarks).
 
 ## Versioning
 
@@ -152,12 +176,12 @@ dotnet run -c Release --project benchmarks/Mountaineer.Benchmarks -- --filter '*
 
 ## Contributing
 
-Bug reports, feedback on the specs and pull requests are welcome. Please read [CONTRIBUTING.md](https://github.com/briggsyj/mountaineer/blob/main/CONTRIBUTING.md) and the [Code of Conduct](https://github.com/briggsyj/mountaineer/blob/main/CODE_OF_CONDUCT.md) first. To report a security issue, see [SECURITY.md](https://github.com/briggsyj/mountaineer/blob/main/SECURITY.md).
+Bug reports, feedback on the specs and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first. To report a security issue, see [SECURITY.md](SECURITY.md).
 
 ## Licence
 
 Copyright (C) 2026 Mountaineer contributors.
 
-Mountaineer is licensed under the [GNU Lesser General Public License, version 3](https://github.com/briggsyj/mountaineer/blob/main/LICENSE) (`LGPL-3.0-only`), which builds on the [GNU GPL, version 3](https://github.com/briggsyj/mountaineer/blob/main/COPYING).
+Mountaineer is licensed under the [GNU Lesser General Public License, version 3](LICENSE) (`LGPL-3.0-only`), which builds on the [GNU GPL, version 3](COPYING).
 
 In short: you can use Mountaineer from any application, including closed-source and commercial ones, without that application becoming LGPL. Changes to Mountaineer itself must be shared under the same licence. Mountaineer is distributed WITHOUT ANY WARRANTY; see the licence for details.
