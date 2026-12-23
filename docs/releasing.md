@@ -1,6 +1,6 @@
-# Releasing
+# Versioning and releases
 
-Releases are cut by CI from `main`. Nobody pushes tags by hand. The [`VERSION`](../VERSION) file at the root is the single source of truth.
+Releases are cut by CI from `main`. Nobody pushes tags by hand. The [`VERSION`](https://github.com/briggsyj/mountaineer/blob/main/VERSION) file at the root is the single source of truth.
 
 ## Versions
 
@@ -8,7 +8,7 @@ Mountaineer follows [Semantic Versioning 2.0](https://semver.org/).
 
 Every language's packages are released together, in lockstep: one version, one `v<version>` tag and one GitHub release holding all of them. A release goes out only when CI passes for every language. A version can therefore contain no changes for one language; say so in the release notes. A breaking change in any language counts as breaking for the shared version.
 
-.NET reads `VERSION` through [`dotnet/Directory.Build.props`](../dotnet/Directory.Build.props), so nothing else needs editing.
+.NET reads `VERSION` through [`dotnet/Directory.Build.props`](https://github.com/briggsyj/mountaineer/blob/main/dotnet/Directory.Build.props), so nothing else needs editing.
 
 | Kind | Example | GitHub release |
 | --- | --- | --- |

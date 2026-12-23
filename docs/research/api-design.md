@@ -2,7 +2,7 @@
 
 Research into API design for a high-performance .NET local-search library, carried out in December 2026 to review Mountaineer's API. It covers the .NET Framework Design Guidelines and comparable libraries in .NET (HeuristicLab, GeneticSharp, Math.NET, OR-Tools, SharpLearning), Python (scipy.optimize, simanneal, Optuna, pymoo, DEAP, mlrose), Rust (argmin, localsearch) and Java (Timefold, jMetal, Jenetics, Commons Math).
 
-The findings are general. [How Mountaineer applies them](#how-mountaineer-applies-them) at the end maps each recommendation to what the library does, and the decisions are recorded in the OpenSpec change [improve-api-usability](../../openspec/changes/archive/2026-12-18-improve-api-usability/design.md).
+The findings are general. [How Mountaineer applies them](#how-mountaineer-applies-them) at the end maps each recommendation to what the library does, and the decisions are recorded in the OpenSpec change [improve-api-usability](https://github.com/briggsyj/mountaineer/blob/main/openspec/changes/archive/2026-12-18-improve-api-usability/design.md).
 
 ## Layer a simple façade over a zero-cost core
 

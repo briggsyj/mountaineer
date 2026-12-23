@@ -17,6 +17,14 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
 
+  # Zensical, which builds the documentation site.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
   # One pull request a week for all action updates, majors included: actions are pinned to major
   # versions, so nearly every update is a major one.
   - package-ecosystem: github-actions

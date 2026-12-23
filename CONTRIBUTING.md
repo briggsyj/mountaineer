@@ -9,6 +9,45 @@ Thanks for your interest in Mountaineer. The specs in [`openspec/`](openspec) ar
 - **Suggest a feature:** use the feature request template, and say which problem it solves.
 - **Send a pull request:** for anything beyond a small fix, open an issue first so we can agree on the approach.
 
+## Building
+
+The repository is laid out for more than one language. Specs, docs and the version are shared; each language's code has its own folder.
+
+| Path | Contents |
+| --- | --- |
+| [`dotnet/`](dotnet) | The .NET packages, tests, benchmarks and samples. |
+| [`docs/`](docs) | The source of the [documentation site](https://briggsyj.github.io/mountaineer/). |
+| [`openspec/`](openspec) | The specs every implementation follows. |
+| [`VERSION`](VERSION) | The one version number all packages are released under. |
+
+To build the .NET packages, install the .NET 8 and .NET 10 SDKs, then:
+
+```bash
+cd dotnet
+dotnet build
+dotnet test --filter "Category!=Quality"       # unit tests, net8.0 and net10.0
+dotnet test tests/Mountaineer.QualityTests      # quality and baseline tests
+dotnet run -c Release --project benchmarks/Mountaineer.Benchmarks -- --filter '*'
+```
+
+## Documentation
+
+The [documentation site](https://briggsyj.github.io/mountaineer/) is built from [`docs/`](docs) with [Zensical](https://zensical.org/) and published when a change to it reaches `main`. To preview it, with Python 3.10 or later:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate                            # on Windows: .venv\Scripts\activate
+pip install -r requirements-docs.txt
+zensical serve                                  # http://localhost:8000
+zensical build --clean --strict                 # what CI runs; fails on broken links
+```
+
+- Add each new page to `nav` in [`zensical.toml`](zensical.toml).
+- Compile and run any code you add or change. CI does not check the examples.
+- Link to files outside `docs/` with full GitHub URLs, because they are not part of the site.
+- Keep the root README short. Details belong on the site.
+- The package readmes in `dotnet/src/*/README.md` are shown on NuGet, so use plain Markdown and full URLs there.
+
 ## Specs
 
 Specs live in [`openspec/`](openspec) and are managed with [OpenSpec](https://github.com/Fission-AI/OpenSpec). Agreed behaviour is in `openspec/specs/<capability>/spec.md`, with design detail and open questions alongside in `design.md`. Proposed changes are in `openspec/changes/<change>/`.

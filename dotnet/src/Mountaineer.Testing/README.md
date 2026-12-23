@@ -39,6 +39,10 @@ Pass `ctx.Seed` and `ctx.Stop` into every run: the trial throws if all runs come
 
 Set trial budgets so that most, but not all, runs succeed (around 80%). A budget every run beats easily hides regressions.
 
+## More
+
+See the [documentation](https://briggsyj.github.io/mountaineer/testing/) for every assertion, setting and outcome.
+
 ## Licence
 
 LGPL-3.0-only. See the [repository](https://github.com/briggsyj/mountaineer) for the full specification.

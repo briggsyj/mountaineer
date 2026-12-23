@@ -1,0 +1,2 @@
+# Builds the documentation site. Pinned, because Zensical is still pre-1.0.
+zensical==0.1.7

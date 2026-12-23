@@ -20,6 +20,7 @@ The repository holds one library for several languages. Each language has its ow
 | `dotnet/benchmarks/` | BenchmarkDotNet suite. |
 | `dotnet/samples/` | Runnable examples (Rastrigin, travelling salesman). |
 | `openspec/` | Specs and change proposals, shared by every language (see below). |
+| `docs/` | Source of the documentation site, built with Zensical from `zensical.toml`. `docs/releases/` holds release notes and is not part of the site. |
 | `VERSION` | The one version for every language's packages. |
 | `.agents/skills/` | OpenSpec agent skills. |
 
@@ -36,8 +37,9 @@ dotnet run -c Release --project benchmarks/Mountaineer.Benchmarks -- --filter '*
 cd .. && npx --yes @fission-ai/openspec@latest validate --all --strict
 ```
 
+- When a change affects users, update the site in `docs/` in the same pull request. See [CONTRIBUTING.md](CONTRIBUTING.md#documentation) for how to preview it and the rules for links and examples.
 - Warnings are errors (`TreatWarningsAsErrors`). Fix the cause; add to `NoWarn` only with a comment saying why.
-- CI runs the unit tests on Linux, Windows and macOS, the quality tests on Linux only, a pack check (version, release notes, package contents), OpenSpec validation and CodeQL. Make all of them pass.
+- CI runs the unit tests on Linux, Windows and macOS, the quality tests on Linux only, a pack check (version, release notes, package contents), OpenSpec validation, a strict build of the documentation site and CodeQL. Make all of them pass.
 - Releases are cut by CI from `main`; never push tags. All languages share the version in `VERSION` and are released together; never set a version anywhere else. See [docs/releasing.md](docs/releasing.md).
 - Rewrite a baseline only when a change is meant to alter search quality: set `MOUNTAINEER_UPDATE_BASELINES` to the baseline name (wildcards allowed, `all` for every one), and say why in the pull request.
 - If the official .NET installer is blocked in your environment, install `dotnet-sdk-8.0` and `dotnet-sdk-10.0` from your package manager.
